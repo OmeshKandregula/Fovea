@@ -1,10 +1,10 @@
 project_id = "cmrehyunpbopsdesnyyq"
 
 [functions.clean-text]
-verify_jwt = false
+verify_jwt = true
 
 [functions.summarize]
-verify_jwt = false
+verify_jwt = true
 
 [functions.quiz]
-verify_jwt = false
+verify_jwt = true
