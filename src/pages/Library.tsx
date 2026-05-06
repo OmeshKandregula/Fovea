@@ -251,7 +251,7 @@ export default function Library() {
                   const j = i + offset;
                   return (
                     <div key={d.id} style={{ paddingTop: (j % 4 === 1 || j % 4 === 3) ? 28 : 0 }}>
-                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} onRename={(t) => handleRename(d.id, t)} />
                     </div>
                   );
                 })}
