@@ -35,30 +35,66 @@ export async function extractEpub(file: File): Promise<EpubResult> {
   const parts: string[] = [];
   const chapters: EpubResult['chapters'] = [];
   let runningWords = 0;
-  const items: any[] = (spine as any).items ?? [];
+  const items: any[] = (spine as any).items ?? (spine as any).spineItems ?? [];
+  console.log('[epub] spine items:', items.length);
 
-  for (const item of items) {
+  // First pass: keep all sections (don't filter tiny ones if it would leave us empty)
+  type Section = { title: string; text: string; words: number };
+  const sections: Section[] = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    let html = '';
     try {
-      const section = book.spine.get(item.href ?? item.idref);
+      const section: any = book.spine.get(item.href ?? item.idref ?? item.index ?? i);
       if (!section) continue;
-      // @ts-expect-error epubjs types
-      const html: string = await section.load(book.load.bind(book));
+      // Try multiple load strategies — epubjs API varies between EPUB versions
+      try {
+        html = await section.load(book.load.bind(book));
+      } catch {
+        try {
+          const url = section.url || item.href;
+          if (url) {
+            html = await (book as any).archive.getText(url);
+          }
+        } catch { /* try render */ }
+      }
+      if (!html && (book as any).archive?.getText) {
+        try { html = await (book as any).archive.getText(item.href); } catch { /* ignore */ }
+      }
+      (section as any)?.unload?.();
+    } catch (e) {
+      console.warn('[epub] section load failed', i, e);
+      continue;
+    }
+    if (!html) continue;
+    try {
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      // Remove sup/footnote refs
-      doc.querySelectorAll('sup, .footnote, .footnotes, nav').forEach(el => el.remove());
+      doc.querySelectorAll('sup, .footnote, .footnotes, nav, script, style').forEach(el => el.remove());
       const titleEl = doc.querySelector('h1, h2, title');
-      const chapterTitle = titleEl?.textContent?.trim() || `Chapter ${chapters.length + 1}`;
-      const text = (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
-      const wc = text.split(/\s+/).filter(Boolean).length;
+      const title = titleEl?.textContent?.trim() || `Chapter ${sections.length + 1}`;
+      const text = (doc.body?.textContent || doc.documentElement?.textContent || '').replace(/\s+/g, ' ').trim();
+      const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+      if (words > 0) sections.push({ title, text, words });
+    } catch (e) {
+      console.warn('[epub] parse failed', i, e);
+    }
+  }
 
-      // Skip very short sections (dividers, copyright pages)
-      if (wc < 50) continue;
+  console.log('[epub] sections extracted:', sections.length, 'total words:', sections.reduce((a, s) => a + s.words, 0));
 
-      chapters.push({ title: chapterTitle, wordOffset: runningWords });
-      parts.push(`${chapterTitle}\n\n${text}`);
-      runningWords += wc;
-      (section as any).unload?.();
-    } catch { /* skip section */ }
+  // If we have several sections, drop tiny dividers; otherwise keep everything
+  const totalWords = sections.reduce((a, s) => a + s.words, 0);
+  const keepAll = sections.length <= 3 || totalWords < 2000;
+  for (const s of sections) {
+    if (!keepAll && s.words < 50) continue;
+    chapters.push({ title: s.title, wordOffset: runningWords });
+    parts.push(`${s.title}\n\n${s.text}`);
+    runningWords += s.words;
+  }
+
+  if (runningWords === 0) {
+    throw new Error('No readable text found in EPUB. The file may be DRM-protected or image-only.');
   }
 
   return {
