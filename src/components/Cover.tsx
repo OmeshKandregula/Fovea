@@ -34,7 +34,7 @@ export function deriveCover(d: { id?: string; title: string; author?: string }):
 }
 
 interface Props {
-  data: { id?: string; title: string; author?: string; hue?: number; kind?: Kind; accent?: boolean };
+  data: { id?: string; title: string; author?: string; hue?: number; kind?: Kind; accent?: boolean; coverUrl?: string };
   w?: number;
   h?: number;
   lift?: boolean;
@@ -43,7 +43,7 @@ interface Props {
 
 export function Cover({ data, w = 200, h = 300, lift = false, className }: Props) {
   const d = { ...deriveCover(data), ...data };
-  const { kind, hue, title, author, accent } = d;
+  const { kind, hue, title, author, accent, coverUrl } = d as any;
 
   const bg1 = `oklch(0.18 0.04 ${hue})`;
   const bg2 = `oklch(0.10 0.03 ${hue})`;
@@ -58,6 +58,20 @@ export function Cover({ data, w = 200, h = 300, lift = false, className }: Props
       : '0 12px 24px -10px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04)',
     transition: 'transform .25s var(--ease), box-shadow .25s var(--ease)',
   };
+
+  const [imgFailed, setImgFailed] = useStateSafe(false);
+  if (coverUrl && !imgFailed) {
+    return (
+      <div className={className} style={{ ...common, background: bg2 }}>
+        <img
+          src={coverUrl}
+          alt={title}
+          onError={() => setImgFailed(true)}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+        />
+      </div>
+    );
+  }
 
   if (kind === 'editorial') {
     return (
