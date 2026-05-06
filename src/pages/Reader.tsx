@@ -11,6 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
 import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
+import { useAmbient } from '@/lib/ambient';
+import { SessionEndCard } from '@/components/SessionEndCard';
+import { supabase } from '@/integrations/supabase/client';
 
 export default function Reader() {
   const { id } = useParams();
@@ -112,6 +115,17 @@ export default function Reader() {
   // Wake lock during active reading
   useWakeLock(player.playing);
 
+  // Ambient sound (auto-ducked under voiceover)
+  useAmbient(settings.ambient, settings.ambientVolume, settings.voiceover && player.playing);
+
+  // Cached AI artifacts
+  const [aiCache, setAiCache] = useState<{ summary?: string; quiz?: any }>({});
+  useEffect(() => {
+    if (!doc) return;
+    supabase.from('documents').select('summary, quiz').eq('id', doc.id).maybeSingle()
+      .then(({ data }) => data && setAiCache({ summary: (data as any).summary ?? undefined, quiz: (data as any).quiz ?? undefined }));
+  }, [doc?.id]);
+
   // ---- TTS voiceover ----
   const ttsOpts = {
     voiceURI: settings.voiceURI,
@@ -210,10 +224,15 @@ export default function Reader() {
         )}
 
         {player.index >= tokens.length && (
-          <div className="mt-12 text-center space-y-2">
-            <div className="text-2xl font-semibold">🎉 Session complete</div>
-            <p className="text-muted-foreground">Stand up, drink water — you finished it.</p>
-            <Button onClick={() => navigate('/')} className="mt-2">Back home</Button>
+          <div className="mt-12 w-full">
+            <SessionEndCard
+              documentId={doc.id}
+              text={doc.text}
+              cachedSummary={aiCache.summary}
+              cachedQuiz={aiCache.quiz}
+              onRestart={() => player.seek(0)}
+              onExit={() => navigate('/')}
+            />
           </div>
         )}
       </div>
