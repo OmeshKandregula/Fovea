@@ -23,6 +23,11 @@ import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterC
 import { chaptersCloud, chapterLabel, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
 import { SyncQualityBadge } from '@/components/SyncQualityBadge';
 import { JumpToWord } from '@/components/JumpToWord';
+import { extractEpub } from '@/lib/epub';
+import { ruleClean, countWords } from '@/lib/clean';
+import { fromOffsets, isPoorChapterSplit, splitEqual } from '@/lib/chapters';
+import { reanchorChapters } from '@/lib/chapterAnchor';
+import { toast } from 'sonner';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
 
@@ -47,11 +52,48 @@ export default function Reader() {
   const chaptersForDoc = useChaptersStore(s => (id ? s.byDoc[id] : undefined));
   const chapters = chaptersForDoc ?? EMPTY_CHAPTERS;
   const setChapters = useChaptersStore(s => s.set);
+  const epubRepairTriedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!id || chapters.length > 0) return;
     chaptersCloud.load(id).then(rows => { if (rows.length) setChapters(id, rows); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    if (!doc || !user || doc.format !== 'epub' || !doc.storagePath) return;
+    if (!/\[object\s+HTMLHtmlElement\]/i.test(doc.text)) return;
+    if (epubRepairTriedRef.current === doc.id) return;
+    epubRepairTriedRef.current = doc.id;
+
+    (async () => {
+      try {
+        toast.info('Repairing EPUB text…');
+        const downloaded = await supabase.storage.from('documents').download(doc.storagePath!);
+        if (downloaded.error || !downloaded.data) throw downloaded.error ?? new Error('Could not download EPUB');
+        const file = new File([downloaded.data], `${doc.title}.epub`, { type: 'application/epub+zip' });
+        const ep = await extractEpub(file);
+        const cleaned = ruleClean(ep.text, settings).text;
+        const totalWords = countWords(cleaned);
+        if (totalWords < 200 || /\[object\s+HTMLHtmlElement\]/i.test(cleaned)) throw new Error('EPUB repair did not find readable text');
+
+        await cloud.replaceDocumentContent(doc.id, ep.text, cleaned);
+        await cloud.updatePosition(doc.id, 0);
+        useStore.setState(s => ({
+          documents: s.documents.map(d => d.id === doc.id ? { ...d, text: cleaned, wordCount: totalWords, position: 0, title: ep.title || d.title, coverUrl: ep.coverDataUrl ?? d.coverUrl } : d),
+        }));
+
+        if (chapters.length) await chaptersCloud.deleteMany(chapters.map(c => c.id));
+        const detected = fromOffsets(ep.chapters, 'epub_native');
+        const anchored = reanchorChapters(detected.chapters, cleaned);
+        const finalDetection = isPoorChapterSplit(anchored, totalWords) ? splitEqual(cleaned) : { ...detected, chapters: anchored };
+        const inserted = await chaptersCloud.insertDetected(user.id, doc.id, finalDetection.chapters, finalDetection.method, totalWords);
+        setChapters(doc.id, inserted);
+        toast.success('EPUB repaired.');
+      } catch (e: any) {
+        toast.error(e?.message ?? 'Could not repair EPUB');
+      }
+    })();
+  }, [doc, user, settings, chapters, setChapters]);
 
   // One-time repair: re-anchor existing chapters to the real in-book headings.
   // Older imports often stored table-of-contents entries as tiny chapters.
@@ -71,12 +113,21 @@ export default function Reader() {
         chapters.map(c => ({ id: c.id, title: c.title, startPosition: c.startPosition })),
         doc.text,
       );
+      const usedSplitFallback = isPoorChapterSplit(anchored, totalRawWords) && doc.format === 'epub';
+      const finalAnchors = usedSplitFallback ? splitEqual(doc.text).chapters : anchored;
+      if (usedSplitFallback && user) {
+        chaptersCloud.deleteMany(chapters.map(c => c.id)).catch(() => {});
+        chaptersCloud.insertDetected(user.id, id, finalAnchors, 'pdf_split', totalRawWords)
+          .then(inserted => setChapters(id, inserted))
+          .catch(() => {});
+        return;
+      }
       const byId = new Map(chapters.map(c => [c.id, c]));
-      const repaired: Chapter[] = anchored.map((a, i) => {
+      const repaired: Chapter[] = finalAnchors.map((a, i) => {
         const source = (a.id ? byId.get(a.id) : undefined) ?? chapters[i] ?? chapters[0];
         const start = a.startPosition;
-        const end = i + 1 < anchored.length
-          ? anchored[i + 1].startPosition
+        const end = i + 1 < finalAnchors.length
+          ? finalAnchors[i + 1].startPosition
           : totalRawWords;
         return { ...source, title: a.title, chapterNumber: i + 1, queueOrder: i, startPosition: start, endPosition: end, wordCount: Math.max(0, end - start) };
       });

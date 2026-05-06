@@ -4,7 +4,7 @@ import { ruleClean, countWords, CleanOptions } from './clean';
 import { cloud } from './cloud';
 import { useStore, type Document } from './store';
 import { toast } from 'sonner';
-import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, type DetectionResult } from './chapters';
+import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, isPoorChapterSplit, type DetectionResult } from './chapters';
 import { reanchorChapters } from './chapterAnchor';
 import { chaptersCloud, useChaptersStore } from './chaptersCloud';
 import { usePendingImports } from './pendingImports';
@@ -108,15 +108,16 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     // Re-anchor chapter offsets against the final cleaned text so positions
     // stay accurate after whitespace normalization & boilerplate removal.
     const anchored = reanchorChapters(result.chapters, finalText);
-    const inserted = await chaptersCloud.insertDetected(userId, doc.id, anchored, result.method, totalWords);
+    const finalDetection = isPoorChapterSplit(anchored, totalWords) && totalWords >= 1500 ? splitEqual(finalText) : { ...result, chapters: anchored };
+    const inserted = await chaptersCloud.insertDetected(userId, doc.id, finalDetection.chapters, finalDetection.method, totalWords);
     useChaptersStore.getState().set(doc.id, inserted);
-    if (result.method === 'pdf_heuristic') {
+    if (finalDetection.method === 'pdf_heuristic') {
       toast.success(`We found ${inserted.length} chapters automatically.`);
-    } else if (result.method === 'pdf_split') {
+    } else if (finalDetection.method === 'pdf_split') {
       toast.message('We split this into sections — chapters weren\'t detected.');
-    } else if (result.method === 'epub_native') {
+    } else if (finalDetection.method === 'epub_native') {
       toast.success(`Loaded ${inserted.length} chapters from EPUB.`);
-    } else if (result.method === 'html_heading' && inserted.length > 1) {
+    } else if (finalDetection.method === 'html_heading' && inserted.length > 1) {
       toast.success(`Found ${inserted.length} sections.`);
     }
   } catch (e) {
