@@ -1,5 +1,6 @@
 import { useStore } from '@/lib/store';
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 function BigMetric({ label, value, sub, mid }: { label: string; value: string; sub: string; mid?: boolean }) {
   return (
