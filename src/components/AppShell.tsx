@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Library, Home, BarChart3, Settings as SettingsIcon, Flame } from 'lucide-react';
+import { Library, Home, BarChart3, Settings as SettingsIcon, Flame, Users } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { useEffect } from 'react';
@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 const items = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/library', label: 'Library', icon: Library },
+  { to: '/rooms', label: 'Rooms', icon: Users },
   { to: '/stats', label: 'Stats', icon: BarChart3 },
   { to: '/settings', label: 'Settings', icon: SettingsIcon },
 ];

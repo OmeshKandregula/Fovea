@@ -45,6 +45,12 @@ export type Settings = {
   voicePitch: number;
   voiceVolume: number;
   voiceRateBoost: number;
+  // Ambient
+  ambient: 'off' | 'brown' | 'pink' | 'rain' | 'cafe';
+  ambientVolume: number;
+  // Post-session
+  showSummary: boolean;
+  showQuiz: boolean;
 };
 
 type State = {
@@ -73,6 +79,8 @@ export const useStore = create<State>()(
         stripBibliography: true, stripFootnotes: true,
         voiceover: false, voiceMode: 'sentence',
         voicePitch: 1, voiceVolume: 0.8, voiceRateBoost: 0,
+        ambient: 'off', ambientVolume: 0.4,
+        showSummary: true, showQuiz: true,
       },
       streak: { count: 0, freezes: 1, history: {} },
       addDocument: (d) => {

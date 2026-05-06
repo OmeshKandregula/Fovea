@@ -1,0 +1,4 @@
+
+ALTER TABLE public.documents
+  ADD COLUMN IF NOT EXISTS summary TEXT,
+  ADD COLUMN IF NOT EXISTS quiz JSONB;
