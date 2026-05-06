@@ -127,6 +127,7 @@ export function reanchorChapters<T extends ChapterLike>(detected: T[], finalText
   const primaryCount = deduped.filter(c => isPrimaryTitle(c.title)).length;
   const numbered = deduped.map((c, i) => ({ c, i, num: chapterNumber(c.title) })).filter(x => x.num != null) as Array<{ c: T; i: number; num: number }>;
   let mainRun = new Set<number>();
+  let mainRunSpan = Infinity;
   for (let s = 0; s < numbered.length; s++) {
     if (numbered[s].num !== 1) continue;
     const run: number[] = [];
@@ -137,7 +138,11 @@ export function reanchorChapters<T extends ChapterLike>(detected: T[], finalText
         next++;
       }
     }
-    if (run.length > mainRun.size) mainRun = new Set(run);
+    const span = run.length > 1 ? deduped[run[run.length - 1]].startPosition - deduped[run[0]].startPosition : Infinity;
+    if (run.length > mainRun.size || (run.length === mainRun.size && span < mainRunSpan)) {
+      mainRun = new Set(run);
+      mainRunSpan = span;
+    }
   }
   const runStart = mainRun.size ? Math.min(...[...mainRun].map(i => deduped[i].startPosition)) : Infinity;
   const runEnd = mainRun.size ? Math.max(...[...mainRun].map(i => deduped[i].startPosition)) : -1;
