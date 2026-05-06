@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { extractPdf } from '@/lib/pdf';
 import { extractEpub } from '@/lib/epub';
+import { cleanBookTitle } from '@/lib/titleClean';
 import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
 import { supabase } from '@/integrations/supabase/client';
