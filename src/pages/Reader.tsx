@@ -201,6 +201,84 @@ export default function Reader() {
     else if (sy === 1) setSettings({ wpm: Math.max(100, settings.wpm - 25) });
   }, { filterTaps: true, swipe: { distance: 40, velocity: 0.2 } });
 
+  // Chapter awareness
+  const wordIndex = player.index * settings.chunkSize;
+  const currentChapter = useMemo(() => {
+    if (chapters.length === 0) return null;
+    let c: Chapter | null = null;
+    for (let i = chapters.length - 1; i >= 0; i--) {
+      if (wordIndex >= chapters[i].startPosition) { c = chapters[i]; break; }
+    }
+    return c;
+  }, [chapters, wordIndex]);
+
+  // Chapter-end interstitial state
+  const [chapterDone, setChapterDone] = useState<{ chapter: Chapter; wordsRead: number; secondsTaken: number } | null>(null);
+  const [bookDone, setBookDone] = useState(false);
+  const lastChapterIdRef = useRef<string | null>(null);
+  const chapterStartRef = useRef<{ ts: number; wordIdx: number } | null>(null);
+
+  // Detect chapter crossings
+  useEffect(() => {
+    if (!currentChapter) return;
+    if (lastChapterIdRef.current === null) {
+      lastChapterIdRef.current = currentChapter.id;
+      chapterStartRef.current = { ts: Date.now(), wordIdx: wordIndex };
+      return;
+    }
+    if (currentChapter.id !== lastChapterIdRef.current) {
+      const prev = chapters.find(c => c.id === lastChapterIdRef.current);
+      if (prev && player.playing) {
+        const start = chapterStartRef.current;
+        const wordsRead = start ? Math.max(0, wordIndex - start.wordIdx) : prev.wordCount;
+        const secondsTaken = start ? Math.round((Date.now() - start.ts) / 1000) : 0;
+        // mark complete
+        chaptersCloud.update(prev.id, { status: 'completed', completedAt: Date.now() }).catch(() => {});
+        useChaptersStore.getState().patch(doc!.id, prev.id, { status: 'completed', completedAt: Date.now() });
+        if (user) {
+          chaptersCloud.recordSession({
+            chapterId: prev.id, userId: user.id,
+            startedAt: start?.ts ?? Date.now(), endedAt: Date.now(),
+            wordsRead, avgWpm: settings.wpm, completionPercentage: 100,
+          }).catch(() => {});
+        }
+        // pause and show interstitial
+        player.pause();
+        setChapterDone({ chapter: prev, wordsRead, secondsTaken });
+      }
+      lastChapterIdRef.current = currentChapter.id;
+      chapterStartRef.current = { ts: Date.now(), wordIdx: wordIndex };
+    }
+  }, [currentChapter, wordIndex, chapters, player.playing]);
+
+  // Detect book complete (reached end)
+  useEffect(() => {
+    if (player.index >= tokens.length && tokens.length > 0 && chapters.length > 0) {
+      // last chapter done
+      const last = chapters[chapters.length - 1];
+      if (last && lastChapterIdRef.current === last.id && !chapterDone) {
+        setBookDone(true);
+      }
+    }
+  }, [player.index, tokens.length, chapters, chapterDone]);
+
+  const skipChapter = useCallback(() => {
+    if (!currentChapter || !doc) return;
+    chaptersCloud.update(currentChapter.id, { status: 'skipped' }).catch(() => {});
+    useChaptersStore.getState().patch(doc.id, currentChapter.id, { status: 'skipped' });
+    const next = nextQueuedChapter(chapters, currentChapter.id);
+    if (next) {
+      player.seek(Math.floor(next.startPosition / settings.chunkSize));
+    } else {
+      setBookDone(true);
+    }
+  }, [currentChapter, doc, chapters, player, settings.chunkSize]);
+
+  const restartChapter = useCallback(() => {
+    if (!currentChapter) return;
+    player.seek(Math.floor(currentChapter.startPosition / settings.chunkSize));
+  }, [currentChapter, player, settings.chunkSize]);
+
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
   }
