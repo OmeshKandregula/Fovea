@@ -1,5 +1,6 @@
 // Generated editorial book covers — 4 styles, deterministic from a seed.
-// No clipart. Pure CSS/SVG.
+// No clipart. Pure CSS/SVG. Uses real cover image when available.
+import { useState } from 'react';
 
 type Kind = 'editorial' | 'duotone' | 'photo' | 'type';
 
