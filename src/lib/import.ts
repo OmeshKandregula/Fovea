@@ -1,9 +1,12 @@
-// Pipeline: rule-clean -> (optional) AI clean -> save to cloud.
+// Pipeline: rule-clean -> (optional) AI clean -> save to cloud -> detect chapters.
 import { supabase } from '@/integrations/supabase/client';
 import { ruleClean, countWords, CleanOptions } from './clean';
 import { cloud } from './cloud';
 import { useStore, type Document } from './store';
 import { toast } from 'sonner';
+import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, type DetectionResult } from './chapters';
+import { chaptersCloud, useChaptersStore } from './chaptersCloud';
+import type { PdfLine } from './pdf';
 
 export interface ImportInput {
   title: string;
@@ -13,6 +16,11 @@ export interface ImportInput {
   storagePath?: string;
   coverUrl?: string;
   sourceUrl?: string;
+  /** Optional detection hints from the importer. */
+  detect?:
+    | { kind: 'epub'; chapters: { title: string; wordOffset: number }[] }
+    | { kind: 'html'; sections: { title: string; level: 2 | 3; wordOffset: number }[] }
+    | { kind: 'pdf'; lines: PdfLine[] };
 }
 
 export async function importDocument(userId: string, input: ImportInput): Promise<Document> {
@@ -46,7 +54,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
   const inserted = await cloud.addDocument(userId, {
     title: input.title,
     author: input.author,
-    text: input.text, // raw original kept
+    text: input.text,
     cleanedContent: finalText,
     format: input.format ?? 'text',
     storagePath: input.storagePath,
@@ -68,6 +76,36 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     sourceUrl: (inserted as any).source_url ?? undefined,
   };
   useStore.setState(s => ({ documents: [doc, ...s.documents] }));
+
+  // ---- Chapter detection ----
+  try {
+    const totalWords = doc.wordCount;
+    let result: DetectionResult;
+    if (input.detect?.kind === 'epub' && input.detect.chapters.length > 0) {
+      result = fromOffsets(input.detect.chapters, 'epub_native');
+    } else if (input.detect?.kind === 'html' && input.detect.sections.length > 0) {
+      result = fromOffsets(input.detect.sections, 'html_heading');
+    } else if (input.detect?.kind === 'pdf') {
+      result = detectPdfChapters(input.detect.lines, finalText);
+    } else if (totalWords < 1500) {
+      result = singleChapter(doc.title);
+    } else {
+      result = splitEqual(finalText);
+    }
+    const inserted = await chaptersCloud.insertDetected(userId, doc.id, result.chapters, result.method, totalWords);
+    useChaptersStore.getState().set(doc.id, inserted);
+    if (result.method === 'pdf_heuristic') {
+      toast.success(`We found ${inserted.length} chapters automatically.`);
+    } else if (result.method === 'pdf_split') {
+      toast.message('We split this into sections — chapters weren\'t detected.');
+    } else if (result.method === 'epub_native') {
+      toast.success(`Loaded ${inserted.length} chapters from EPUB.`);
+    } else if (result.method === 'html_heading' && inserted.length > 1) {
+      toast.success(`Found ${inserted.length} sections.`);
+    }
+  } catch (e) {
+    console.warn('Chapter detection failed', e);
+  }
 
   if (settings.showCleanSummary) {
     const total = ruled.removedWords + aiRemoved;
