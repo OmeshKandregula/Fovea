@@ -19,7 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
-import { chaptersCloud, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
+import { chaptersCloud, chapterLabel, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
 
