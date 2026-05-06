@@ -64,8 +64,9 @@ export default function Stats() {
     'hsl(var(--accent) / 0.95)',
   ];
 
-  // WPM line — last 20 sessions
-  const wpmSeries = useMemo(() => [...sessions].reverse().slice(-20).map(s => s.wpm), [sessions]);
+  // WPM line — last 20 sessions (with full session data for tooltips)
+  const wpmPoints = useMemo(() => [...sessions].reverse().slice(-20), [sessions]);
+  const wpmSeries = wpmPoints.map(p => p.wpm);
   const W = 560, H = 200, P = 24;
   const min = wpmSeries.length ? Math.min(...wpmSeries) - 20 : 0;
   const max = wpmSeries.length ? Math.max(...wpmSeries) + 20 : 1;
@@ -73,6 +74,12 @@ export default function Stats() {
   const y = (v: number) => H - P - ((v - min) / Math.max(1, max - min)) * (H - 2 * P);
   const path = wpmSeries.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const area = wpmSeries.length ? `${path} L${x(wpmSeries.length - 1)},${H - P} L${x(0)},${H - P} Z` : '';
+
+  const filteredSessions = useMemo(() => {
+    if (!filterDate) return [...sessions].sort((a, b) => b.startedAt - a.startedAt).slice(0, 30);
+    return sessions.filter(s => new Date(s.startedAt).toISOString().slice(0, 10) === filterDate)
+      .sort((a, b) => b.startedAt - a.startedAt);
+  }, [sessions, filterDate]);
 
   // Week bars
   const weekBars = useMemo(() => {
