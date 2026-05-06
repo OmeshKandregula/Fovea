@@ -113,9 +113,15 @@ export default function Reader() {
         chapters.map(c => ({ id: c.id, title: c.title, startPosition: c.startPosition })),
         doc.text,
       );
-      const finalAnchors = isPoorChapterSplit(anchored, totalRawWords) && doc.format === 'epub'
-        ? splitEqual(doc.text).chapters
-        : anchored;
+      const usedSplitFallback = isPoorChapterSplit(anchored, totalRawWords) && doc.format === 'epub';
+      const finalAnchors = usedSplitFallback ? splitEqual(doc.text).chapters : anchored;
+      if (usedSplitFallback && user) {
+        chaptersCloud.deleteMany(chapters.map(c => c.id)).catch(() => {});
+        chaptersCloud.insertDetected(user.id, id, finalAnchors, 'pdf_split', totalRawWords)
+          .then(inserted => setChapters(id, inserted))
+          .catch(() => {});
+        return;
+      }
       const byId = new Map(chapters.map(c => [c.id, c]));
       const repaired: Chapter[] = finalAnchors.map((a, i) => {
         const source = (a.id ? byId.get(a.id) : undefined) ?? chapters[i] ?? chapters[0];
