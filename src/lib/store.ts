@@ -12,6 +12,8 @@ export type Document = {
   lastReadAt?: number;
   storagePath?: string;
   format?: string;
+  coverUrl?: string;
+  sourceUrl?: string;
 };
 
 export type SessionRecord = {
