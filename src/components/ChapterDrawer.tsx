@@ -228,8 +228,8 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
               style={{ background: 'hsl(var(--surface) / 0.95)', boxShadow: 'var(--shadow-soft)' }}>
               <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-accent mb-1.5">Confirm jump</div>
               <div className="text-[13px] text-text-1 leading-snug">
-                Jump to <span className="text-accent">Chapter {pendingJump.chapterNumber}</span>?
-                You're {Math.round(chapterProgress(currentChapter!) * 100)}% through Chapter {currentChapter?.chapterNumber}.
+                Jump to <span className="text-accent">Chapter {chapterLabel(pendingJump)}</span>?
+                You're {Math.round(chapterProgress(currentChapter!) * 100)}% through Chapter {currentChapter ? chapterLabel(currentChapter) : ''}.
               </div>
               <div className="flex gap-2 mt-3">
                 <button onClick={() => setPendingJump(null)}
