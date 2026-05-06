@@ -64,26 +64,34 @@ function selectRun(hits: RawHit[]): RawHit[] {
     groups.get(k)!.push(h);
   }
   let best: RawHit[] = [];
+  let bestSpan = 0;
   const priority = ['chapter', 'part', 'section', 'book'];
   for (const kind of priority) {
     const list = groups.get(kind);
     if (!list || list.length < 3) continue;
-    // Greedy strictly-increasing run starting from value 1 if available.
-    const startIdx = list.findIndex(h => h.number === 1);
-    const seq: RawHit[] = [];
-    let expect = 1;
-    for (let i = startIdx >= 0 ? startIdx : 0; i < list.length; i++) {
-      const h = list[i];
-      if (startIdx >= 0) {
-        if (h.number === expect) { seq.push(h); expect++; }
-      } else {
-        if (seq.length === 0 || (h.number ?? -1) > (seq[seq.length - 1].number ?? -1)) seq.push(h);
+    // For each occurrence of "N=1" (or earliest entry), build a strictly
+    // increasing run and keep the one with the largest character span — that
+    // skips the table-of-contents which is densely packed at the front.
+    const startPositions = list.map((h, i) => ({ h, i })).filter(x => x.h.number === 1);
+    const seeds = startPositions.length ? startPositions.map(s => s.i) : [0];
+    for (const startIdx of seeds) {
+      const seq: RawHit[] = [];
+      let last = 0;
+      for (let i = startIdx; i < list.length; i++) {
+        const n = list[i].number ?? -1;
+        if (n > last) { seq.push(list[i]); last = n; }
+      }
+      if (seq.length < 3) continue;
+      const span = seq[seq.length - 1].charIndex - seq[0].charIndex;
+      // Prefer larger spans; on tie prefer more entries.
+      if (span > bestSpan || (span === bestSpan && seq.length > best.length)) {
+        best = seq;
+        bestSpan = span;
       }
     }
-    if (seq.length >= 3 && seq.length > best.length) best = seq;
+    if (best.length >= 3) break;
   }
   if (best.length === 0) return [];
-  // Add named preludes/postludes that fall before/after the run.
   const runStart = best[0].charIndex;
   const runEnd = best[best.length - 1].charIndex;
   const named = hits.filter(h => h.number == null && (h.charIndex < runStart || h.charIndex > runEnd));
