@@ -314,7 +314,7 @@ function ArticleRow({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number
       <div className="w-8 h-8 rounded-lg bg-surface-2 grid place-items-center font-display italic text-sm text-text-2">{source.charAt(0).toUpperCase()}</div>
       <div className="min-w-0">
         <div className="eyebrow !tracking-[0.2em] mb-1.5 truncate">{source}</div>
-        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{doc.title}</div>
+        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
       </div>
       <div className="font-mono text-xs text-text-2 text-right whitespace-nowrap">
         {estimateMinutes(doc.wordCount, wpm)} min<br />
