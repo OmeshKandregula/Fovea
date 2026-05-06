@@ -22,9 +22,16 @@ export interface ImportInput {
     | { kind: 'epub'; chapters: { title: string; wordOffset: number }[] }
     | { kind: 'html'; sections: { title: string; level: 2 | 3; wordOffset: number }[] }
     | { kind: 'pdf'; lines: PdfLine[] };
+  /** Pending-import id so we can show a placeholder card while this runs. */
+  pendingId?: string;
 }
 
 export async function importDocument(userId: string, input: ImportInput): Promise<Document> {
+  const pid = input.pendingId;
+  const pend = usePendingImports.getState();
+  const updateP = (patch: Partial<{ stage: any; progress: number; message: string }>) => {
+    if (pid) pend.update(pid, patch as any);
+  };
   const settings = useStore.getState().settings;
   const opts: CleanOptions = {
     stripBibliography: settings.stripBibliography,
