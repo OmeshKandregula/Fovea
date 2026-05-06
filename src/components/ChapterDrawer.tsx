@@ -1,6 +1,7 @@
 // Chapter sidebar (desktop) + bottom drawer (mobile).
 // Overlays the reader without pausing it. Click a chapter to seek.
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Menu, Star, CheckCircle2, SkipForward, Bookmark, X, ListChecks, Clock } from 'lucide-react';
 import { Chapter, chaptersCloud, fmtTime, useChaptersStore } from '@/lib/chaptersCloud';
 import { useStore } from '@/lib/store';
