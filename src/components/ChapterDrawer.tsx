@@ -1,6 +1,7 @@
 // Chapter sidebar (desktop) + bottom drawer (mobile).
 // Overlays the reader without pausing it. Click a chapter to seek.
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Menu, Star, CheckCircle2, SkipForward, Bookmark, X, ListChecks, Clock } from 'lucide-react';
 import { Chapter, chaptersCloud, fmtTime, useChaptersStore } from '@/lib/chaptersCloud';
 import { useStore } from '@/lib/store';
@@ -101,7 +102,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
         </span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <>
           <div
             className="fixed inset-0 z-[80] bg-background/60 backdrop-blur-[2px] animate-in fade-in"
@@ -110,11 +111,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
           <aside
             role="dialog" aria-label="Chapters"
             onClick={(e) => e.stopPropagation()}
-            className={[
-              'fixed z-[90] border-hairline animate-in slide-in-from-left',
-              'md:top-0 md:bottom-0 md:left-0 md:w-[360px] md:border-r md:rounded-none',
-              'bottom-0 left-0 right-0 max-h-[75vh] rounded-t-2xl border-t md:max-h-none flex flex-col',
-            ].join(' ')}
+            className="fixed z-[90] border-hairline animate-in slide-in-from-left flex flex-col bottom-0 left-0 right-0 max-h-[75vh] rounded-t-2xl border-t md:top-0 md:bottom-0 md:right-auto md:w-[360px] md:max-h-none md:h-screen md:rounded-none md:border-t-0 md:border-r"
             style={{ background: 'hsl(240 12% 7%)' }}>
 
             {/* Mobile drag handle */}
@@ -243,7 +240,8 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
               </div>
             </div>
           )}
-        </>
+        </>,
+        document.body
       )}
     </>
   );
