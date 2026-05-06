@@ -10,6 +10,7 @@ export interface CoverData {
   hue?: number;
   kind?: Kind;
   accent?: boolean;
+  coverUrl?: string;
 }
 
 function seedFrom(s: string) {
