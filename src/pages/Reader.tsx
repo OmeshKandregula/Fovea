@@ -301,14 +301,29 @@ export default function Reader() {
 
   // Chapter awareness
   const wordIndex = player.index * settings.chunkSize;
+
+  // Always work from a position-sorted copy so currentChapter is never wrong
+  // due to cloud/store returning chapters in a non-sequential order.
+  const sortedChapters = useMemo(
+    () => chapters.slice().sort((a, b) => a.startPosition - b.startPosition),
+    [chapters],
+  );
+
   const currentChapter = useMemo(() => {
-    if (chapters.length === 0) return null;
+    if (sortedChapters.length === 0) return null;
     let c: Chapter | null = null;
-    for (let i = chapters.length - 1; i >= 0; i--) {
-      if (wordIndex >= chapters[i].startPosition) { c = chapters[i]; break; }
+    for (let i = sortedChapters.length - 1; i >= 0; i--) {
+      if (wordIndex >= sortedChapters[i].startPosition) { c = sortedChapters[i]; break; }
     }
     return c;
-  }, [chapters, wordIndex]);
+  }, [sortedChapters, wordIndex]);
+
+  // When the chapters array is replaced (initial load or re-anchor), reset the
+  // crossing-detection refs so the next word-flip re-initialises them cleanly
+  // and we don't fire a false chapter-complete interstitial.
+  useEffect(() => {
+    lastChapterIdRef.current = null;
+  }, [chapters]);
 
   // Chapter-end interstitial state
   const [chapterDone, setChapterDone] = useState<{ chapter: Chapter; wordsRead: number; secondsTaken: number } | null>(null);
@@ -325,7 +340,7 @@ export default function Reader() {
       return;
     }
     if (currentChapter.id !== lastChapterIdRef.current) {
-      const prev = chapters.find(c => c.id === lastChapterIdRef.current);
+      const prev = sortedChapters.find(c => c.id === lastChapterIdRef.current);
       const start = chapterStartRef.current;
       const wordsRead = start ? Math.max(0, wordIndex - start.wordIdx) : 0;
       // Only treat as a real completion if the user actually read most of the previous
@@ -385,13 +400,22 @@ export default function Reader() {
   // Seek to an absolute word index, pre-arming chapter refs so we don't
   // misinterpret the jump as "finished previous chapter".
   const seekToWord = useCallback((absWordIdx: number) => {
-    const target = chapters.find(c => absWordIdx >= c.startPosition && absWordIdx < c.endPosition);
+    const target = sortedChapters.find(c => absWordIdx >= c.startPosition && absWordIdx < c.endPosition);
     if (target) {
       lastChapterIdRef.current = target.id;
       chapterStartRef.current = { ts: Date.now(), wordIdx: absWordIdx };
     }
     playerRef.current.seek(Math.floor(absWordIdx / settingsRef.current.chunkSize));
-  }, [chapters]);
+  }, [sortedChapters]);
+
+  // Used by LyricsView: seek by chunk index (what the lyrics view tracks)
+  const seekChunk = useCallback((chunkIdx: number, closeAfter?: boolean) => {
+    seekToWord(chunkIdx * settingsRef.current.chunkSize);
+    if (closeAfter) {
+      setLyricsOpen(false);
+      if (!playerRef.current.playing) playerRef.current.play();
+    }
+  }, [seekToWord]);
 
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
@@ -508,7 +532,7 @@ export default function Reader() {
       {/* Audiobook-style scrubber: chapter in RSVP mode, whole-book in lyrics mode */}
       <div className={`absolute bottom-28 left-0 right-0 px-6 transition-opacity duration-300 z-50 ${showControls || lyricsOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         {lyricsOpen ? (
-          <BookScrubber chapters={chapters} totalWords={doc.wordCount} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
+          <BookScrubber chapters={sortedChapters} totalWords={doc.wordCount} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
         ) : currentChapter ? (
           <ChapterScrubber chapter={currentChapter} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
         ) : null}
@@ -624,7 +648,7 @@ export default function Reader() {
         <LyricsView
           tokens={tokens}
           currentIndex={player.index}
-          chapters={chapters}
+          chapters={sortedChapters}
           chunkSize={settings.chunkSize}
           currentChapter={currentChapter}
           wordIndex={wordIndex}
@@ -632,14 +656,8 @@ export default function Reader() {
           documentId={doc.id}
           documentTitle={doc.title}
           wpm={settings.wpm}
-          onSeekChunk={(chunkIdx, closeAfter) => {
-            seekToWord(chunkIdx * settings.chunkSize);
-            if (closeAfter) {
-              setLyricsOpen(false);
-              if (!player.playing) player.play();
-            }
-          }}
-          onSeekWord={(w) => seekToWord(w)}
+          onSeekChunk={seekChunk}
+          onSeekWord={seekToWord}
           onClose={() => setLyricsOpen(false)}
         />
       )}

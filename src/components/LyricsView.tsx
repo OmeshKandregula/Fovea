@@ -59,7 +59,9 @@ export function LyricsView({
   const visibleTokens = tokens.slice(range.from, range.to);
 
   return (
-    <div className="fixed inset-0 z-40 bg-background animate-fade-up">
+    <div
+      className="fixed inset-0 z-40 bg-background animate-fade-up"
+      onPointerDown={(e) => e.stopPropagation()}>
       {/* Floating scope pill (top-center) */}
       <div className="fixed top-4 left-1/2 -translate-x-1/2 z-10 safe-top">
         <div className="inline-flex rounded-full border border-hairline overflow-hidden text-[11px] font-mono tracking-wider backdrop-blur-md"
@@ -107,11 +109,7 @@ export function LyricsView({
                 )}
                 <span
                   ref={isActive ? activeRef : undefined}
-                  onPointerDown={(e) => { e.stopPropagation(); }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSeekChunk(absIdx, false);
-                  }}
+                  onClick={() => onSeekChunk(absIdx, false)}
                   className={[
                     'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
                     isActive ? 'font-medium' : isPast ? 'text-text-2' : 'text-text-3',
