@@ -326,6 +326,17 @@ export default function Reader() {
     player.seek(Math.floor(currentChapter.startPosition / settings.chunkSize));
   }, [currentChapter, player, settings.chunkSize]);
 
+  // Seek to an absolute word index, pre-arming chapter refs so we don't
+  // misinterpret the jump as "finished previous chapter".
+  const seekToWord = useCallback((absWordIdx: number) => {
+    const target = chapters.find(c => absWordIdx >= c.startPosition && absWordIdx < c.endPosition);
+    if (target) {
+      lastChapterIdRef.current = target.id;
+      chapterStartRef.current = { ts: Date.now(), wordIdx: absWordIdx };
+    }
+    player.seek(Math.floor(absWordIdx / settings.chunkSize));
+  }, [chapters, player, settings.chunkSize]);
+
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
   }
