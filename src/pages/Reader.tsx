@@ -536,6 +536,7 @@ export default function Reader() {
           currentIndex={player.index}
           chapters={chapters}
           chunkSize={settings.chunkSize}
+          currentChapter={currentChapter}
           onSeekChunk={(chunkIdx) => seekToWord(chunkIdx * settings.chunkSize)}
           onClose={() => setLyricsOpen(false)}
         />
