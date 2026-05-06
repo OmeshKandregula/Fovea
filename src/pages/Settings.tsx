@@ -51,6 +51,8 @@ export default function Settings() {
 
       <ImportSettings />
       <VoiceoverSettings />
+      <AmbientSettings />
+      <PostSessionSettings />
 
       <Card className="p-6 space-y-3">
         <h3 className="font-semibold">Install</h3>
