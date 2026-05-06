@@ -137,10 +137,12 @@ export default function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const rewind10s = useCallback(() => {
-    const wordsToRewind = Math.round((settings.wpm / 60) * 10 / settings.chunkSize);
-    player.seek(player.index - wordsToRewind);
+  const skipSeconds = useCallback((dir: 1 | -1) => {
+    const chunks = Math.max(1, Math.round((settings.wpm / 60) * 10 / settings.chunkSize));
+    player.seek(player.index + dir * chunks);
   }, [player, settings.wpm, settings.chunkSize]);
+  const rewind10s = useCallback(() => skipSeconds(-1), [skipSeconds]);
+  const forward10s = useCallback(() => skipSeconds(1), [skipSeconds]);
 
   const sentBoundaries = useMemo(() => sentenceIndexes(tokens), [tokens]);
   const jumpSentence = useCallback((dir: 1 | -1) => {
@@ -508,8 +510,9 @@ export default function Reader() {
       <footer className={`absolute bottom-8 left-0 right-0 flex justify-center safe-bottom transition-all duration-300 z-20 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
         <div className="flex items-center gap-4 px-5 py-3 rounded-full border border-hairline backdrop-blur-xl"
           style={{ background: 'hsl(var(--surface) / 0.7)' }}>
-          <Button variant="ghost" size="icon" onClick={() => jumpSentence(-1)} title="Prev sentence ([)" className="text-text-2 hover:text-text-1">
-            <ChevronLeft />
+          <Button variant="ghost" size="icon" onClick={rewind10s} title="Back 10s" className="text-text-2 hover:text-text-1 relative">
+            <RotateCcw className="w-4 h-4" />
+            <span className="absolute -bottom-0.5 right-0 text-[8px] font-mono text-text-3">10</span>
           </Button>
           <div className="w-px h-5 bg-foreground/[0.10]" />
           <button onClick={player.toggle}
@@ -538,8 +541,9 @@ export default function Reader() {
             className={settings.voiceover ? 'text-accent' : 'text-text-2'}>
             {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])" className="text-text-2 hover:text-text-1">
-            <ChevronRight />
+          <Button variant="ghost" size="icon" onClick={forward10s} title="Forward 10s" className="text-text-2 hover:text-text-1 relative">
+            <RotateCcw className="w-4 h-4 scale-x-[-1]" />
+            <span className="absolute -bottom-0.5 right-0 text-[8px] font-mono text-text-3">10</span>
           </Button>
           <div className="w-px h-5 bg-foreground/[0.10]" />
           {/* Chapter drawer trigger */}

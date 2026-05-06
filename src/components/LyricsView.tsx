@@ -58,8 +58,15 @@ export function LyricsView({
     return map;
   }, [chapters, chunkSize]);
 
-  // Auto-scroll active word into view
+  // Auto-scroll active word into view, but only when the index actually
+  // moves and the user isn't actively scrolling. Otherwise scrollIntoView
+  // fights the user's wheel/touch and the page feels frozen.
+  const lastScrolledIdx = useRef(-1);
+  const userScrollingUntil = useRef(0);
   useEffect(() => {
+    if (Date.now() < userScrollingUntil.current) return;
+    if (lastScrolledIdx.current === currentIndex) return;
+    lastScrolledIdx.current = currentIndex;
     activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [currentIndex, scope]);
 
@@ -127,7 +134,10 @@ export function LyricsView({
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-32 z-[1]"
         style={{ background: 'linear-gradient(0deg, hsl(var(--background)) 0%, transparent 100%)' }} />
 
-      <div className="h-full overflow-y-auto px-6 pt-72 pb-32">
+      <div
+        className="h-full overflow-y-auto px-6 pt-72 pb-32"
+        onWheel={() => { userScrollingUntil.current = Date.now() + 2500; }}
+        onTouchMove={() => { userScrollingUntil.current = Date.now() + 2500; }}>
         <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;
@@ -148,8 +158,8 @@ export function LyricsView({
                   onPointerDown={(e) => { e.stopPropagation(); }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    // Seek to this word AND return to RSVP so the user can keep reading.
-                    onSeekChunk(absIdx, true);
+                    // Seek to this word but stay in lyrics view.
+                    onSeekChunk(absIdx, false);
                   }}
                   className={[
                     'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
