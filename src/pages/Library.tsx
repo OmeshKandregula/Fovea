@@ -337,6 +337,8 @@ function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm
 
 function ArticleRow({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
   const [hov, setHov] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   let source = doc.author ?? 'Saved';
   if (doc.sourceUrl) {
     try { source = new URL(doc.sourceUrl).hostname.replace(/^www\./, ''); } catch { /* invalid URL, fall back to author */ }
