@@ -160,32 +160,67 @@ export default function Stats() {
         <div>
           <SectionTitle small="Pace over time" title="Getting faster" />
           {wpmSeries.length > 1 ? (
-            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" style={{ maxWidth: W }}>
-              <defs>
-                <linearGradient id="wpmGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity="0.25" />
-                  <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {[0.25, 0.5, 0.75].map(p => (
-                <line key={p} x1={P} x2={W - P} y1={H - P - p * (H - 2 * P)} y2={H - P - p * (H - 2 * P)}
-                  stroke="hsl(var(--foreground) / 0.04)" strokeDasharray="2 4" />
-              ))}
-              <path d={area} fill="url(#wpmGrad)" />
-              <path d={path} fill="none" stroke="hsl(var(--accent))" strokeWidth="1.5"
-                style={{ filter: 'drop-shadow(0 0 6px hsl(var(--accent) / 0.4))' }} />
-              {wpmSeries.map((v, i) => (
-                <circle key={i} cx={x(i)} cy={y(v)} r={i === wpmSeries.length - 1 ? 4 : 1.5}
-                  fill={i === wpmSeries.length - 1 ? 'hsl(var(--accent))' : 'hsl(var(--foreground))'}
-                  opacity={i === wpmSeries.length - 1 ? 1 : 0.6} />
-              ))}
-              <text x={x(wpmSeries.length - 1) - 6} y={y(wpmSeries[wpmSeries.length - 1]) - 12}
-                fontFamily="JetBrains Mono" fontSize="11" fill="hsl(var(--accent))" textAnchor="end">
-                {wpmSeries[wpmSeries.length - 1]} wpm
-              </text>
-              <text x={P} y={H - 6} fontFamily="JetBrains Mono" fontSize="9" fill="hsl(var(--text-3))" letterSpacing="2">EARLIER</text>
-              <text x={W - P} y={H - 6} fontFamily="JetBrains Mono" fontSize="9" fill="hsl(var(--text-3))" letterSpacing="2" textAnchor="end">TODAY</text>
-            </svg>
+            <div className="relative">
+              <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" style={{ maxWidth: W }}
+                onMouseLeave={() => setHoverPt(null)}>
+                <defs>
+                  <linearGradient id="wpmGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {[0.25, 0.5, 0.75].map(p => (
+                  <line key={p} x1={P} x2={W - P} y1={H - P - p * (H - 2 * P)} y2={H - P - p * (H - 2 * P)}
+                    stroke="hsl(var(--foreground) / 0.04)" strokeDasharray="2 4" />
+                ))}
+                <path d={area} fill="url(#wpmGrad)" />
+                <path d={path} fill="none" stroke="hsl(var(--accent))" strokeWidth="1.5"
+                  style={{ filter: 'drop-shadow(0 0 6px hsl(var(--accent) / 0.4))' }} />
+                {wpmSeries.map((v, i) => (
+                  <circle key={i} cx={x(i)} cy={y(v)} r={hoverPt?.i === i ? 5 : (i === wpmSeries.length - 1 ? 4 : 1.5)}
+                    fill={i === wpmSeries.length - 1 || hoverPt?.i === i ? 'hsl(var(--accent))' : 'hsl(var(--foreground))'}
+                    opacity={i === wpmSeries.length - 1 || hoverPt?.i === i ? 1 : 0.6} />
+                ))}
+                {hoverPt && (
+                  <line x1={hoverPt.x} x2={hoverPt.x} y1={P} y2={H - P} stroke="hsl(var(--accent) / 0.3)" strokeDasharray="2 3" />
+                )}
+                {/* invisible hit zones */}
+                {wpmSeries.map((v, i) => (
+                  <rect key={`h${i}`} x={x(i) - 14} y={0} width={28} height={H} fill="transparent"
+                    style={{ cursor: 'pointer' }}
+                    onMouseEnter={() => setHoverPt({ i, x: x(i), y: y(v) })}
+                    onClick={() => {
+                      const date = new Date(wpmPoints[i].startedAt).toISOString().slice(0, 10);
+                      jumpToDate(date);
+                    }} />
+                ))}
+                <text x={x(wpmSeries.length - 1) - 6} y={y(wpmSeries[wpmSeries.length - 1]) - 12}
+                  fontFamily="JetBrains Mono" fontSize="11" fill="hsl(var(--accent))" textAnchor="end">
+                  {wpmSeries[wpmSeries.length - 1]} wpm
+                </text>
+                <text x={P} y={H - 6} fontFamily="JetBrains Mono" fontSize="9" fill="hsl(var(--text-3))" letterSpacing="2">EARLIER</text>
+                <text x={W - P} y={H - 6} fontFamily="JetBrains Mono" fontSize="9" fill="hsl(var(--text-3))" letterSpacing="2" textAnchor="end">TODAY</text>
+              </svg>
+              {hoverPt && wpmPoints[hoverPt.i] && (
+                <div
+                  className="absolute pointer-events-none rounded-lg border border-hairline backdrop-blur-md px-3 py-2 text-xs animate-fade-in"
+                  style={{
+                    left: `${(hoverPt.x / W) * 100}%`,
+                    top: `${(hoverPt.y / H) * 100}%`,
+                    transform: 'translate(-50%, -120%)',
+                    background: 'hsl(var(--surface) / 0.94)',
+                    boxShadow: 'var(--shadow-soft)',
+                    minWidth: 160,
+                  }}>
+                  <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-accent">
+                    {new Date(wpmPoints[hoverPt.i].startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                  </div>
+                  <div className="font-display text-base text-text-1 mt-0.5">{wpmPoints[hoverPt.i].wpm} wpm</div>
+                  <div className="text-[11px] text-text-2 truncate max-w-[200px]">{docTitle(wpmPoints[hoverPt.i].documentId)}</div>
+                  <div className="font-mono text-[10px] text-text-3 mt-0.5">{wpmPoints[hoverPt.i].wordsRead.toLocaleString()} words</div>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="h-48 grid place-items-center text-text-2 text-sm border border-dashed border-hairline-2 rounded-2xl">Read a few sessions to see your trend.</div>
           )}
