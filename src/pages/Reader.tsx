@@ -41,7 +41,7 @@ export default function Reader() {
   const [showMore, setShowMore] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const sessionStart = useRef(Date.now());
-  const startIndexRef = useRef(doc?.position ?? 0);
+  const startIndexRef = useRef(Math.floor((doc?.position ?? 0) / settings.chunkSize));
 
   // Load chapters into local cache when reader opens
   const chaptersForDoc = useChaptersStore(s => (id ? s.byDoc[id] : undefined));
@@ -104,7 +104,7 @@ export default function Reader() {
 
   const player = useRsvpPlayer({
     tokens,
-    initialIndex: Math.min(doc?.position ?? 0, Math.max(0, tokens.length - 1)),
+    initialIndex: Math.min(Math.floor((doc?.position ?? 0) / settings.chunkSize), Math.max(0, tokens.length - 1)),
     wpm: settings.wpm,
     speedRamp: settings.speedRamp,
     externalDrive: settings.voiceover && settings.voiceMode === 'sentence', // TTS drives index in sentence mode
@@ -114,8 +114,9 @@ export default function Reader() {
   useEffect(() => {
     if (!doc) return;
     const t = window.setTimeout(() => {
-      updatePosition(doc.id, player.index);
-      cloud.updatePosition(doc.id, player.index).catch(() => {});
+      const wordPos = player.index * settings.chunkSize;
+      updatePosition(doc.id, wordPos);
+      cloud.updatePosition(doc.id, wordPos).catch(() => {});
     }, 600);
     return () => window.clearTimeout(t);
   }, [player.index, doc, updatePosition]);

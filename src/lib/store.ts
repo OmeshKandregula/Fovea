@@ -66,7 +66,6 @@ type State = {
   setSettings: (s: Partial<Settings>) => void;
 };
 
-const fontSizeMap = { S: 0, M: 0, L: 0, XL: 0 };
 
 export const useStore = create<State>()(
   persist(

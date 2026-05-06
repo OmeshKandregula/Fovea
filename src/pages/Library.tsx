@@ -304,7 +304,10 @@ function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; 
 
 function ArticleRow({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
   const [hov, setHov] = useState(false);
-  const source = doc.sourceUrl ? new URL(doc.sourceUrl).hostname.replace(/^www\./, '') : (doc.author ?? 'Saved');
+  let source = doc.author ?? 'Saved';
+  if (doc.sourceUrl) {
+    try { source = new URL(doc.sourceUrl).hostname.replace(/^www\./, ''); } catch { /* invalid URL, fall back to author */ }
+  }
   const unread = doc.position === 0;
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={onOpen}

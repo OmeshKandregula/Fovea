@@ -40,8 +40,8 @@ export function ruleClean(raw: string, opts: CleanOptions = {}): CleanResult {
   // Walk lines, drop boilerplate sections
   const out: string[] = [];
   let dropping = false;
-  for (let raw of lines) {
-    const l = raw.trim();
+  for (const line of lines) {
+    const l = line.trim();
 
     if (STRIP_SECTION_HEADINGS.test(l)) {
       // start dropping if it's a back-matter section
@@ -60,7 +60,7 @@ export function ruleClean(raw: string, opts: CleanOptions = {}): CleanResult {
     if (repeats.has(l)) continue;
     if (/^chapter\s+\w+\s*$/i.test(l) && out.length && /^chapter\s+\w+\s*$/i.test(out[out.length - 1] ?? '')) continue;
 
-    out.push(raw);
+    out.push(line);
   }
 
   // Collapse excess blank lines, max 1 blank between paragraphs
