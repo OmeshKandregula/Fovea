@@ -157,20 +157,22 @@ export default function Reader() {
   // keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.code === 'Space') { e.preventDefault(); player.toggle(); }
-      else if (e.code === 'Escape') navigate(-1);
+      else if (e.code === 'Escape') { if (lyricsOpen) setLyricsOpen(false); else navigate(-1); }
       else if (e.code === 'KeyR') rewind10s();
       else if (e.code === 'KeyF') setHyperfocus(h => !h);
       else if (e.code === 'ArrowUp') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settings.wpm * 1.1)) }); }
       else if (e.code === 'ArrowDown') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settings.wpm * 0.9)) }); }
-      else if (e.code === 'ArrowLeft' && !player.playing) player.step(-1);
-      else if (e.code === 'ArrowRight' && !player.playing) player.step(1);
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settings.wpm * 0.9)) }); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settings.wpm * 1.1)) }); }
       else if (e.code === 'BracketRight') jumpSentence(1);
       else if (e.code === 'BracketLeft') jumpSentence(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [player, navigate, rewind10s, setSettings, settings.wpm, jumpSentence]);
+  }, [player, navigate, rewind10s, setSettings, settings.wpm, jumpSentence, lyricsOpen]);
 
   // auto-hide controls
   useEffect(() => {
