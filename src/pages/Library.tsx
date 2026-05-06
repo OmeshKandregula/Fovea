@@ -267,7 +267,7 @@ export default function Library() {
                   <PendingArticleRow key={p.id} p={p} />
                 ))}
                 {articles.map(d => (
-                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} onRename={(t) => handleRename(d.id, t)} />
                 ))}
               </div>
             </div>
