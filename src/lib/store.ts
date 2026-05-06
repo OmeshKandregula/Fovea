@@ -30,6 +30,7 @@ export type Settings = {
   chunkSize: 1 | 2 | 3;
   fontSize: 'S' | 'M' | 'L' | 'XL';
   fontFamily: 'sans' | 'serif' | 'dyslexic';
+  letterSpacing: number; // em, applied via inline style
   theme: 'light' | 'dark';
   lowStim: boolean;
   speedRamp: boolean;
@@ -73,7 +74,7 @@ export const useStore = create<State>()(
       documents: [],
       sessions: [],
       settings: {
-        wpm: 300, chunkSize: 1, fontSize: 'L', fontFamily: 'sans',
+        wpm: 300, chunkSize: 1, fontSize: 'L', fontFamily: 'sans', letterSpacing: -0.03,
         theme: 'dark', lowStim: false, speedRamp: false,
         autoClean: true, showCleanSummary: true,
         stripBibliography: true, stripFootnotes: true,

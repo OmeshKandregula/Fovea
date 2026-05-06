@@ -1,5 +1,5 @@
-import { Link, useLocation } from 'react-router-dom';
-import { Library, Home, BarChart3, Settings as SettingsIcon, Users } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Library, Home, BarChart3, Settings as SettingsIcon, Users, Play } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { useEffect } from 'react';
@@ -13,6 +13,11 @@ const items = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const documents = useStore(s => s.documents);
+  const resume = [...documents]
+    .filter(d => (d.position ?? 0) > 0 && d.position < d.wordCount)
+    .sort((a, b) => (b.lastReadAt ?? b.createdAt) - (a.lastReadAt ?? a.createdAt))[0];
 
   // Force dark — design is dark-only editorial
   useEffect(() => {
@@ -72,6 +77,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       </nav>
+
+      {/* Global Resume FAB — one tap back into the last session at exact saved position */}
+      {resume && pathname !== '/' && pathname !== '/auth' && (
+        <button
+          onClick={() => navigate(`/read/${resume.id}`)}
+          title={`Resume "${resume.title}" at word ${resume.position.toLocaleString()}`}
+          className="fixed z-40 right-5 bottom-20 md:bottom-6 inline-flex items-center gap-2.5 pl-4 pr-5 py-3 rounded-full border backdrop-blur-xl animate-fade-up group"
+          style={{
+            background: 'hsl(var(--surface) / 0.85)',
+            borderColor: 'hsl(var(--accent) / 0.35)',
+            boxShadow: '0 12px 40px -10px rgba(0,0,0,.6), 0 0 28px -8px hsl(var(--accent) / 0.4)',
+          }}>
+          <span className="w-7 h-7 rounded-full grid place-items-center" style={{ background: 'hsl(var(--accent))', color: 'hsl(var(--background))' }}>
+            <Play className="w-3 h-3" fill="currentColor" />
+          </span>
+          <span className="text-left">
+            <span className="block font-mono text-[9px] tracking-[0.25em] uppercase text-accent leading-none">Resume</span>
+            <span className="block text-[12px] text-text-1 max-w-[180px] truncate mt-0.5">{resume.title}</span>
+          </span>
+        </button>
+      )}
     </div>
   );
 }

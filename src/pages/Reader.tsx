@@ -14,6 +14,7 @@ import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tt
 import { useAmbient } from '@/lib/ambient';
 import { SessionEndCard } from '@/components/SessionEndCard';
 import { supabase } from '@/integrations/supabase/client';
+import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 
 export default function Reader() {
   const { id } = useParams();
@@ -233,7 +234,13 @@ export default function Reader() {
       {/* Word display - touch gesture surface */}
       <div {...bind()} className="flex-1 flex flex-col items-center justify-center px-6 reader-touch relative">
         <div className="w-full max-w-3xl">
-          <WordDisplay token={player.token} fontSizeClass={fontSizePx(settings.fontSize)} fontFamilyClass={fontFamilyClass(settings.fontFamily)} />
+          <WordDisplay
+            token={player.token}
+            fontSizeClass={fontSizePx(settings.fontSize)}
+            fontFamilyClass={fontFamilyClass(settings.fontFamily)}
+            letterSpacing={settings.letterSpacing}
+            highSpeed={settings.wpm >= 600}
+          />
           {player.showBreak && <div className="mx-auto mt-12 h-px w-32 bg-accent/40 animate-sweep origin-left" />}
         </div>
 
@@ -292,6 +299,7 @@ export default function Reader() {
             <span className="font-mono text-sm text-text-1 w-11 text-right tabular-nums">{settings.wpm}</span>
           </div>
           <div className="w-px h-5 bg-foreground/[0.10]" />
+          <ReaderSettingsPanel onOpenChange={(o) => { if (o && player.playing) player.pause(); }} />
           <Button
             variant="ghost" size="icon"
             onClick={() => setSettings({ voiceover: !settings.voiceover })}
