@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Upload, Trash2, FileText, Loader2, Search, Link as LinkIcon, BookOpen, X } from 'lucide-react';
+import { Plus, Upload, Trash2, FileText, Loader2, Search, Link as LinkIcon, BookOpen, X, Pencil, Check } from 'lucide-react';
 import { estimateMinutes } from '@/lib/rsvp';
 import { toast } from 'sonner';
 import { Cover } from '@/components/Cover';
@@ -130,6 +130,15 @@ export default function Library() {
     useStore.setState(s => ({ documents: s.documents.filter(d => d.id !== id) }));
   };
 
+  const handleRename = async (id: string, newTitle: string) => {
+    const t = newTitle.trim();
+    if (!t) return;
+    useStore.setState(s => ({ documents: s.documents.map(d => d.id === id ? { ...d, title: t } : d) }));
+    const { error } = await supabase.from('documents').update({ title: t }).eq('id', id);
+    if (error) { toast.error('Could not rename'); return; }
+    toast.success('Title updated');
+  };
+
   const filtered = useMemo(() => documents.filter(d => {
     if (q && !(d.title.toLowerCase().includes(q.toLowerCase()) || (d.author ?? '').toLowerCase().includes(q.toLowerCase()))) return false;
     if (filter === 'Books') return d.format !== 'article';
@@ -242,7 +251,7 @@ export default function Library() {
                   const j = i + offset;
                   return (
                     <div key={d.id} style={{ paddingTop: (j % 4 === 1 || j % 4 === 3) ? 28 : 0 }}>
-                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} onRename={(t) => handleRename(d.id, t)} />
                     </div>
                   );
                 })}
@@ -258,7 +267,7 @@ export default function Library() {
                   <PendingArticleRow key={p.id} p={p} />
                 ))}
                 {articles.map(d => (
-                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} onRename={(t) => handleRename(d.id, t)} />
                 ))}
               </div>
             </div>
@@ -269,10 +278,15 @@ export default function Library() {
   );
 }
 
-function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
+function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
   const [hov, setHov] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const r = 16, c = 2 * Math.PI * r;
   const progress = doc.position / Math.max(1, doc.wordCount);
+  const display = cleanBookTitle(doc.title);
+  const startEdit = (e: React.MouseEvent) => { e.stopPropagation(); setDraft(display); setEditing(true); };
+  const save = () => { if (draft.trim() && draft.trim() !== doc.title) onRename(draft.trim()); setEditing(false); };
   return (
     <div className="relative group cursor-pointer" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ transform: hov ? 'perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-6px)' : 'perspective(900px)', transition: 'transform .35s var(--ease)', transformStyle: 'preserve-3d' }}>
@@ -290,7 +304,26 @@ function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; 
         <div className="absolute font-mono text-[9px] text-text-1">{Math.round(progress * 100)}</div>
       </div>
       <div className="mt-3.5 pl-0.5">
-        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
+        {editing ? (
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <input
+              autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+              onBlur={save}
+              className="font-display text-[15px] font-medium text-text-1 bg-surface border border-hairline rounded px-1.5 py-0.5 w-full outline-none focus:border-accent"
+              style={{ letterSpacing: '-0.01em' }}
+            />
+            <button onMouseDown={(e) => { e.preventDefault(); save(); }} className="text-text-3 hover:text-accent"><Check className="w-3.5 h-3.5" /></button>
+          </div>
+        ) : (
+          <div className="flex items-start gap-1.5 group/title">
+            <div className="font-display text-[15px] font-medium text-text-1 flex-1 min-w-0" style={{ letterSpacing: '-0.01em' }}>{display}</div>
+            <button onClick={startEdit} title="Edit title"
+              className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-text-1 mt-0.5">
+              <Pencil className="w-3 h-3" />
+            </button>
+          </div>
+        )}
         {doc.author && <div className="font-display text-xs text-text-3 italic">{doc.author}</div>}
         <div className="text-[11px] text-text-3 mt-1 font-mono">~{estimateMinutes(doc.wordCount - doc.position, wpm)} min left</div>
       </div>
@@ -302,27 +335,44 @@ function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; 
   );
 }
 
-function ArticleRow({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
+function ArticleRow({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
   const [hov, setHov] = useState(false);
   let source = doc.author ?? 'Saved';
   if (doc.sourceUrl) {
     try { source = new URL(doc.sourceUrl).hostname.replace(/^www\./, ''); } catch { /* invalid URL, fall back to author */ }
   }
   const unread = doc.position === 0;
+  const display = cleanBookTitle(doc.title);
+  const startEdit = (e: React.MouseEvent) => { e.stopPropagation(); setDraft(display); setEditing(true); };
+  const save = () => { if (draft.trim() && draft.trim() !== doc.title) onRename(draft.trim()); setEditing(false); };
   return (
-    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={onOpen}
+    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={editing ? undefined : onOpen}
       className="grid items-center gap-6 py-5 px-4 cursor-pointer relative border-b border-hairline transition-colors group"
-      style={{ gridTemplateColumns: 'auto 1fr auto auto', background: hov ? 'hsl(var(--surface))' : 'transparent' }}>
+      style={{ gridTemplateColumns: 'auto 1fr auto auto auto', background: hov ? 'hsl(var(--surface))' : 'transparent' }}>
       {unread && <div className="absolute left-0 top-3.5 bottom-3.5 w-0.5 bg-accent shadow-[0_0_8px_hsl(var(--accent)/0.4)]" />}
       <div className="w-8 h-8 rounded-lg bg-surface-2 grid place-items-center font-display italic text-sm text-text-2">{source.charAt(0).toUpperCase()}</div>
       <div className="min-w-0">
         <div className="eyebrow !tracking-[0.2em] mb-1.5 truncate">{source}</div>
-        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
+        {editing ? (
+          <input
+            autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+            onBlur={save}
+            className="font-display text-lg font-medium text-text-1 leading-tight bg-surface border border-hairline rounded px-2 py-0.5 w-full outline-none focus:border-accent"
+            style={{ letterSpacing: '-0.01em' }}
+          />
+        ) : (
+          <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{display}</div>
+        )}
       </div>
       <div className="font-mono text-xs text-text-2 text-right whitespace-nowrap">
         {estimateMinutes(doc.wordCount, wpm)} min<br />
         <span className="text-text-3 text-[10px] tracking-wider">at {wpm} wpm</span>
       </div>
+      <button onClick={startEdit} title="Edit title"
+        className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-text-1">
+        <Pencil className="w-4 h-4" />
+      </button>
       <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
         className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-destructive">
         <Trash2 className="w-4 h-4" />
