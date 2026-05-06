@@ -21,8 +21,6 @@ import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
 import { chaptersCloud, chapterLabel, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
-import { SyncQualityBadge } from '@/components/SyncQualityBadge';
-import { JumpToWord } from '@/components/JumpToWord';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
 
