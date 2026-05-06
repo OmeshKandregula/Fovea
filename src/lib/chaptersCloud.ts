@@ -136,6 +136,42 @@ export function chapterAt(chapters: Chapter[], wordIndex: number): Chapter | und
   return chapters[0];
 }
 
+/**
+ * Audible-style display number/label for a chapter.
+ * Front matter / Intro / Prologue / Epilogue get textual labels; numbered
+ * chapters use the number parsed from their title (so the real "Chapter 1" is
+ * shown as "1" even if Front matter and Intro come before it in the list).
+ */
+const NUM_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20,
+};
+const ROMAN: Record<string, number> = {
+  i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12,
+  xiii: 13, xiv: 14, xv: 15, xvi: 16, xvii: 17, xviii: 18, xix: 19, xx: 20,
+};
+export function chapterLabel(c: Pick<Chapter, 'title' | 'chapterNumber'>): string {
+  const t = c.title.trim().toLowerCase();
+  const m = t.match(/^(chapter|book|ch\.?)\s*(\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/);
+  if (m) {
+    const raw = m[2];
+    if (/^\d+$/.test(raw)) return String(Number(raw));
+    if (NUM_WORDS[raw] != null) return String(NUM_WORDS[raw]);
+    if (ROMAN[raw] != null) return String(ROMAN[raw]);
+  }
+  if (/^front\s*matter/.test(t)) return '—';
+  if (/^introduction|^intro\b/.test(t)) return 'Intro';
+  if (/^prologue/.test(t)) return 'Prol';
+  if (/^preface/.test(t)) return 'Pref';
+  if (/^foreword/.test(t)) return 'Fwd';
+  if (/^epilogue/.test(t)) return 'Epi';
+  if (/^conclusion/.test(t)) return 'End';
+  if (/^acknowledg/.test(t)) return 'Ack';
+  if (/^appendix/.test(t)) return 'App';
+  return String(c.chapterNumber);
+}
+
 /** Smart minutes formatting "~14 min" / "~1h 20min". */
 export function fmtTime(words: number, wpm: number): string {
   const mins = Math.max(1, Math.round(words / Math.max(60, wpm)));
