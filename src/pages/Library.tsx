@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore, type Document } from '@/lib/store';
 import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
-import { extractPdfText } from '@/lib/pdf';
+import { extractPdf } from '@/lib/pdf';
 import { extractEpub } from '@/lib/epub';
 import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
