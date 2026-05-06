@@ -111,9 +111,9 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
             role="dialog" aria-label="Chapters"
             onClick={(e) => e.stopPropagation()}
             className={[
-              'fixed z-[90] border-hairline animate-in slide-in-from-left',
-              'md:top-0 md:bottom-0 md:left-0 md:w-[360px] md:border-r md:rounded-none',
-              'bottom-0 left-0 right-0 max-h-[75vh] rounded-t-2xl border-t md:max-h-none flex flex-col',
+              'fixed z-[90] border-hairline animate-in slide-in-from-left flex flex-col',
+              'md:top-0 md:bottom-0 md:left-0 md:right-auto md:w-[360px] md:max-h-none md:rounded-none md:border-r',
+              'bottom-0 left-0 right-0 max-h-[75vh] rounded-t-2xl border-t',
             ].join(' ')}
             style={{ background: 'hsl(240 12% 7%)' }}>
 
