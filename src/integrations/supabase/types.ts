@@ -17,12 +17,15 @@ export type Database = {
       documents: {
         Row: {
           author: string | null
+          cleaned_content: string | null
           content: string | null
+          cover_url: string | null
           created_at: string
           format: string
           id: string
           last_read_at: string | null
           position: number
+          source_url: string | null
           storage_path: string | null
           title: string
           user_id: string
@@ -30,12 +33,15 @@ export type Database = {
         }
         Insert: {
           author?: string | null
+          cleaned_content?: string | null
           content?: string | null
+          cover_url?: string | null
           created_at?: string
           format?: string
           id?: string
           last_read_at?: string | null
           position?: number
+          source_url?: string | null
           storage_path?: string | null
           title: string
           user_id: string
@@ -43,12 +49,15 @@ export type Database = {
         }
         Update: {
           author?: string | null
+          cleaned_content?: string | null
           content?: string | null
+          cover_url?: string | null
           created_at?: string
           format?: string
           id?: string
           last_read_at?: string | null
           position?: number
+          source_url?: string | null
           storage_path?: string | null
           title?: string
           user_id?: string
