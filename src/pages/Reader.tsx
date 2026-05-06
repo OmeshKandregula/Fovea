@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX, MoreHorizontal, SkipForward, Repeat, AlignLeft } from 'lucide-react';
 import { ChapterScrubber } from '@/components/ChapterScrubber';
+import { BookScrubber } from '@/components/BookScrubber';
 import { LyricsView } from '@/components/LyricsView';
 import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
 import { useAmbient } from '@/lib/ambient';
