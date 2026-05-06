@@ -109,6 +109,11 @@ export const chaptersCloud = {
     await supabase.from('chapters').update(row).eq('id', chapterId);
   },
 
+  async deleteMany(chapterIds: string[]): Promise<void> {
+    if (chapterIds.length === 0) return;
+    await supabase.from('chapters').delete().in('id', chapterIds);
+  },
+
   async recordSession(s: {
     chapterId: string; userId: string; startedAt: number; endedAt: number;
     wordsRead: number; avgWpm: number; completionPercentage: number;
