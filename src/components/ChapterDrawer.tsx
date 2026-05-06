@@ -102,7 +102,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
         </span>
       </button>
 
-      {open && (
+      {open && createPortal(
         <>
           <div
             className="fixed inset-0 z-[80] bg-background/60 backdrop-blur-[2px] animate-in fade-in"
