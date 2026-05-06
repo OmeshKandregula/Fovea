@@ -6,6 +6,8 @@ import type { Token } from '@/lib/rsvp';
 import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
 import { ChapterScrubber } from './ChapterScrubber';
 import { ChapterDrawer } from './ChapterDrawer';
+import { BookScrubber } from './BookScrubber';
+import { JumpToWord } from './JumpToWord';
 import { ArrowLeft } from 'lucide-react';
 
 interface Props {
