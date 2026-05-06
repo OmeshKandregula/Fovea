@@ -6,6 +6,8 @@ import type { Token } from '@/lib/rsvp';
 import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
 import { ChapterScrubber } from './ChapterScrubber';
 import { ChapterDrawer } from './ChapterDrawer';
+import { BookScrubber } from './BookScrubber';
+import { JumpToWord } from './JumpToWord';
 import { ArrowLeft } from 'lucide-react';
 
 interface Props {
@@ -106,19 +108,26 @@ export function LyricsView({
             </div>
           </div>
         </div>
-        {/* Inline chapter scrubber so users can navigate without leaving lyrics */}
+        {/* Scrubbers: current chapter (if any) + whole-book Audible-style timeline */}
         {currentChapter && (
           <ChapterScrubber chapter={currentChapter} wordIndex={wordIndex} wpm={wpm} onSeek={onSeekWord} />
         )}
+        <BookScrubber chapters={chapters} totalWords={totalWords} wordIndex={wordIndex} wpm={wpm} onSeek={onSeekWord} />
+        <div className="flex items-center justify-between gap-3">
+          <div className="font-mono text-[9px] tracking-[0.3em] uppercase text-text-3 hidden md:block">
+            Space play/pause · ←/→ ±10% WPM · Esc back
+          </div>
+          <JumpToWord totalWords={totalWords} wpm={wpm} onJump={onSeekWord} compact />
+        </div>
       </div>
 
       {/* Fade masks */}
-      <div className="pointer-events-none fixed top-32 left-0 right-0 h-20 z-[1]"
+      <div className="pointer-events-none fixed top-56 left-0 right-0 h-20 z-[1]"
         style={{ background: 'linear-gradient(180deg, hsl(var(--background)) 0%, transparent 100%)' }} />
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-32 z-[1]"
         style={{ background: 'linear-gradient(0deg, hsl(var(--background)) 0%, transparent 100%)' }} />
 
-      <div className="h-full overflow-y-auto px-6 pt-44 pb-32">
+      <div className="h-full overflow-y-auto px-6 pt-72 pb-32">
         <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;

@@ -20,6 +20,8 @@ import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
 import { chaptersCloud, chapterLabel, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
+import { SyncQualityBadge } from '@/components/SyncQualityBadge';
+import { JumpToWord } from '@/components/JumpToWord';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
 
@@ -155,20 +157,22 @@ export default function Reader() {
   // keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.code === 'Space') { e.preventDefault(); player.toggle(); }
-      else if (e.code === 'Escape') navigate(-1);
+      else if (e.code === 'Escape') { if (lyricsOpen) setLyricsOpen(false); else navigate(-1); }
       else if (e.code === 'KeyR') rewind10s();
       else if (e.code === 'KeyF') setHyperfocus(h => !h);
       else if (e.code === 'ArrowUp') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settings.wpm * 1.1)) }); }
       else if (e.code === 'ArrowDown') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settings.wpm * 0.9)) }); }
-      else if (e.code === 'ArrowLeft' && !player.playing) player.step(-1);
-      else if (e.code === 'ArrowRight' && !player.playing) player.step(1);
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settings.wpm * 0.9)) }); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settings.wpm * 1.1)) }); }
       else if (e.code === 'BracketRight') jumpSentence(1);
       else if (e.code === 'BracketLeft') jumpSentence(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [player, navigate, rewind10s, setSettings, settings.wpm, jumpSentence]);
+  }, [player, navigate, rewind10s, setSettings, settings.wpm, jumpSentence, lyricsOpen]);
 
   // auto-hide controls
   useEffect(() => {
@@ -415,12 +419,21 @@ export default function Reader() {
         <div className="font-mono text-xs text-text-2 uppercase tracking-[0.06em] truncate max-w-md">
           {doc.title}{doc.author ? ` · ${doc.author}` : ''}
         </div>
-        <button onClick={rewind10s}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border text-accent transition-colors"
-          style={{ background: 'hsl(var(--accent) / 0.06)', borderColor: 'hsl(var(--accent) / 0.20)' }}>
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span className="text-xs tracking-wide">Recover · 10s</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <SyncQualityBadge chapters={chapters} totalWords={doc.wordCount} />
+          <JumpToWord
+            totalWords={doc.wordCount}
+            wpm={settings.wpm}
+            onJump={(w) => seekToWord(w)}
+            compact
+          />
+          <button onClick={rewind10s}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border text-accent transition-colors"
+            style={{ background: 'hsl(var(--accent) / 0.06)', borderColor: 'hsl(var(--accent) / 0.20)' }}>
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span className="text-xs tracking-wide">Recover · 10s</span>
+          </button>
+        </div>
       </header>
 
       {/* Word display - touch gesture surface */}
