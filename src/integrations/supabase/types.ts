@@ -14,7 +14,199 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      documents: {
+        Row: {
+          author: string | null
+          content: string | null
+          created_at: string
+          format: string
+          id: string
+          last_read_at: string | null
+          position: number
+          storage_path: string | null
+          title: string
+          user_id: string
+          word_count: number
+        }
+        Insert: {
+          author?: string | null
+          content?: string | null
+          created_at?: string
+          format?: string
+          id?: string
+          last_read_at?: string | null
+          position?: number
+          storage_path?: string | null
+          title: string
+          user_id: string
+          word_count?: number
+        }
+        Update: {
+          author?: string | null
+          content?: string | null
+          created_at?: string
+          format?: string
+          id?: string
+          last_read_at?: string | null
+          position?: number
+          storage_path?: string | null
+          title?: string
+          user_id?: string
+          word_count?: number
+        }
+        Relationships: []
+      }
+      highlights: {
+        Row: {
+          created_at: string
+          document_id: string
+          id: string
+          note: string | null
+          position: number | null
+          text: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          document_id: string
+          id?: string
+          note?: string | null
+          position?: number | null
+          text: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          id?: string
+          note?: string | null
+          position?: number | null
+          text?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "highlights_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          default_wpm: number
+          display_name: string | null
+          id: string
+          last_read_date: string | null
+          level: number
+          settings: Json
+          streak_count: number
+          streak_freezes: number
+          updated_at: string
+          user_id: string
+          xp: number
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          default_wpm?: number
+          display_name?: string | null
+          id?: string
+          last_read_date?: string | null
+          level?: number
+          settings?: Json
+          streak_count?: number
+          streak_freezes?: number
+          updated_at?: string
+          user_id: string
+          xp?: number
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          default_wpm?: number
+          display_name?: string | null
+          id?: string
+          last_read_date?: string | null
+          level?: number
+          settings?: Json
+          streak_count?: number
+          streak_freezes?: number
+          updated_at?: string
+          user_id?: string
+          xp?: number
+        }
+        Relationships: []
+      }
+      reading_sessions: {
+        Row: {
+          avg_wpm: number
+          created_at: string
+          document_id: string | null
+          ended_at: string
+          id: string
+          started_at: string
+          user_id: string
+          words_read: number
+        }
+        Insert: {
+          avg_wpm?: number
+          created_at?: string
+          document_id?: string | null
+          ended_at: string
+          id?: string
+          started_at: string
+          user_id: string
+          words_read?: number
+        }
+        Update: {
+          avg_wpm?: number
+          created_at?: string
+          document_id?: string | null
+          ended_at?: string
+          id?: string
+          started_at?: string
+          user_id?: string
+          words_read?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reading_sessions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      streak_history: {
+        Row: {
+          date: string
+          freeze_used: boolean
+          id: string
+          user_id: string
+          words_read: number
+        }
+        Insert: {
+          date: string
+          freeze_used?: boolean
+          id?: string
+          user_id: string
+          words_read?: number
+        }
+        Update: {
+          date?: string
+          freeze_used?: boolean
+          id?: string
+          user_id?: string
+          words_read?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
