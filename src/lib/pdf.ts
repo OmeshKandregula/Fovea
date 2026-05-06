@@ -1,8 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
-// @ts-expect-error - vite ?url import
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl as unknown as string;
 
 export async function extractPdfText(file: File | ArrayBuffer): Promise<string> {
   const data = file instanceof File ? await file.arrayBuffer() : file;
