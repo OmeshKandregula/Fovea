@@ -50,8 +50,8 @@ export default function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // One-time repair: re-anchor existing chapters whose positions look broken
-  // (first chapter not at 0, or positions exceed the document length).
+  // One-time repair: re-anchor existing chapters to the real in-book headings.
+  // Older imports often stored table-of-contents entries as tiny chapters.
   const reanchorTriedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!doc || !id || chapters.length === 0) return;
@@ -59,25 +59,33 @@ export default function Reader() {
     const totalRawWords = tokenize(doc.text).length;
     const looksBroken =
       chapters[0].startPosition !== 0 ||
-      chapters.some(c => c.startPosition > totalRawWords);
+      chapters.some(c => c.startPosition > totalRawWords) ||
+      chapters.filter(c => c.wordCount < 25).length >= Math.min(8, Math.floor(chapters.length * 0.25));
     if (!looksBroken) return;
     reanchorTriedRef.current = id;
     import('@/lib/chapterAnchor').then(({ reanchorChapters }) => {
       const anchored = reanchorChapters(
-        chapters.map(c => ({ title: c.title, startPosition: c.startPosition })),
+        chapters.map(c => ({ id: c.id, title: c.title, startPosition: c.startPosition })),
         doc.text,
       );
-      const repaired: Chapter[] = chapters.map((c, i) => {
-        const start = anchored[i]?.startPosition ?? c.startPosition;
-        const end = i + 1 < chapters.length
-          ? (anchored[i + 1]?.startPosition ?? chapters[i + 1].startPosition)
+      const byId = new Map(chapters.map(c => [c.id, c]));
+      const repaired: Chapter[] = anchored.map((a, i) => {
+        const source = (a.id ? byId.get(a.id) : undefined) ?? chapters[i] ?? chapters[0];
+        const start = a.startPosition;
+        const end = i + 1 < anchored.length
+          ? anchored[i + 1].startPosition
           : totalRawWords;
-        return { ...c, startPosition: start, endPosition: end, wordCount: Math.max(0, end - start) };
+        return { ...source, title: a.title, chapterNumber: i + 1, queueOrder: i, startPosition: start, endPosition: end, wordCount: Math.max(0, end - start) };
       });
       setChapters(id, repaired);
+      const keptIds = new Set(repaired.map(c => c.id));
+      chaptersCloud.deleteMany(chapters.filter(c => !keptIds.has(c.id)).map(c => c.id)).catch(() => {});
       // Persist quietly
       repaired.forEach(c => {
         chaptersCloud.update(c.id, {
+          title: c.title,
+          chapterNumber: c.chapterNumber,
+          queueOrder: c.queueOrder,
           startPosition: c.startPosition,
           endPosition: c.endPosition,
           wordCount: c.wordCount,

@@ -97,7 +97,7 @@ export const chaptersCloud = {
 
   async update(chapterId: string, patch: Partial<Chapter>): Promise<void> {
     const map: Record<string, any> = {
-      title: 'title', isInQueue: 'is_in_queue', queueOrder: 'queue_order',
+      title: 'title', chapterNumber: 'chapter_number', isInQueue: 'is_in_queue', queueOrder: 'queue_order',
       isBookmarked: 'is_bookmarked', status: 'status', completedAt: 'completed_at',
       startPosition: 'start_position', endPosition: 'end_position', wordCount: 'word_count',
     };
@@ -107,6 +107,11 @@ export const chaptersCloud = {
     }
     if (Object.keys(row).length === 0) return;
     await supabase.from('chapters').update(row).eq('id', chapterId);
+  },
+
+  async deleteMany(chapterIds: string[]): Promise<void> {
+    if (chapterIds.length === 0) return;
+    await supabase.from('chapters').delete().in('id', chapterIds);
   },
 
   async recordSession(s: {

@@ -20,6 +20,7 @@ export interface DetectionResult {
 
 const SPLIT_TARGET = 3000;
 const MIN_HIGH_CONFIDENCE = 3;
+const CHAPTER_LINE_RE = /^(chapter|book)\b[\s.:#-]*([0-9ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i;
 
 /** EPUB / article: caller already produced ordered offsets — just label them. */
 export function fromOffsets(items: { title: string; wordOffset: number; level?: 1 | 2 | 3 }[], method: DetectionMethod): DetectionResult {
@@ -55,11 +56,13 @@ export function detectPdfChapters(lines: PdfLine[], totalText: string): Detectio
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     const words = ln.text.split(/\s+/).filter(Boolean);
-    if (words.length === 0 || words.length > 12) continue;
+    if (words.length === 0 || words.length > 14) continue;
     let score = 0;
     // Keyword pattern
-    if (/^(chapter|part|section|unit|module|book)\b[\s.:#-]*([0-9ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i.test(ln.text)) {
-      score += 4;
+    if (CHAPTER_LINE_RE.test(ln.text)) {
+      score += 8;
+    } else if (/^(part|section|unit|module)\b[\s.:#-]*([0-9ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i.test(ln.text)) {
+      score += 3;
     }
     // ALL CAPS + short
     const letters = ln.text.replace(/[^a-zA-Z]/g, '');
@@ -78,7 +81,7 @@ export function detectPdfChapters(lines: PdfLine[], totalText: string): Detectio
     // First line of a new page, short
     if (i > 0 && lines[i - 1].page !== ln.page && words.length <= 6) score += 1;
 
-    if (score >= 2) candidates.push({ idx: i, score, title: ln.text.trim() });
+    if (CHAPTER_LINE_RE.test(ln.text) || score >= 4) candidates.push({ idx: i, score, title: ln.text.trim() });
   }
 
   // Filter: keep only high-confidence (score >= 3) for primary detection
