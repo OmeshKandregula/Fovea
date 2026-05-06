@@ -289,7 +289,7 @@ function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; 
         <div className="absolute font-mono text-[9px] text-text-1">{Math.round(progress * 100)}</div>
       </div>
       <div className="mt-3.5 pl-0.5">
-        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{doc.title}</div>
+        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
         {doc.author && <div className="font-display text-xs text-text-3 italic">{doc.author}</div>}
         <div className="text-[11px] text-text-3 mt-1 font-mono">~{estimateMinutes(doc.wordCount - doc.position, wpm)} min left</div>
       </div>
