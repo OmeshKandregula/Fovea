@@ -114,6 +114,18 @@ export const chaptersCloud = {
     await supabase.from('chapters').delete().in('id', chapterIds);
   },
 
+  /** Replace all chapters for a document with a freshly detected set. */
+  async replaceAll(
+    userId: string,
+    documentId: string,
+    detected: DetectedChapter[],
+    method: DetectionMethod,
+    totalWords: number,
+  ): Promise<Chapter[]> {
+    await supabase.from('chapters').delete().eq('document_id', documentId);
+    return this.insertDetected(userId, documentId, detected, method, totalWords);
+  },
+
   async recordSession(s: {
     chapterId: string; userId: string; startedAt: number; endedAt: number;
     wordsRead: number; avgWpm: number; completionPercentage: number;
