@@ -9,7 +9,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX, MoreHorizontal, SkipForward, Repeat } from 'lucide-react';
+import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX, MoreHorizontal, SkipForward, Repeat, AlignLeft } from 'lucide-react';
+import { ChapterScrubber } from '@/components/ChapterScrubber';
+import { LyricsView } from '@/components/LyricsView';
 import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
 import { useAmbient } from '@/lib/ambient';
 import { SessionEndCard } from '@/components/SessionEndCard';
@@ -34,6 +36,7 @@ export default function Reader() {
   const [hyperfocus, setHyperfocus] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [showMore, setShowMore] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
   const sessionStart = useRef(Date.now());
   const startIndexRef = useRef(doc?.position ?? 0);
 
@@ -323,6 +326,17 @@ export default function Reader() {
     player.seek(Math.floor(currentChapter.startPosition / settings.chunkSize));
   }, [currentChapter, player, settings.chunkSize]);
 
+  // Seek to an absolute word index, pre-arming chapter refs so we don't
+  // misinterpret the jump as "finished previous chapter".
+  const seekToWord = useCallback((absWordIdx: number) => {
+    const target = chapters.find(c => absWordIdx >= c.startPosition && absWordIdx < c.endPosition);
+    if (target) {
+      lastChapterIdRef.current = target.id;
+      chapterStartRef.current = { ts: Date.now(), wordIdx: absWordIdx };
+    }
+    player.seek(Math.floor(absWordIdx / settings.chunkSize));
+  }, [chapters, player, settings.chunkSize]);
+
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
   }
@@ -407,6 +421,13 @@ export default function Reader() {
         )}
       </div>
 
+      {/* Audiobook-style chapter scrubber */}
+      {currentChapter && (
+        <div className={`absolute bottom-28 left-0 right-0 px-6 transition-opacity duration-300 z-20 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+          <ChapterScrubber chapter={currentChapter} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
+        </div>
+      )}
+
       {/* Bottom controls */}
       <footer className={`absolute bottom-8 left-0 right-0 flex justify-center safe-bottom transition-all duration-300 z-20 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
         <div className="flex items-center gap-4 px-5 py-3 rounded-full border border-hairline backdrop-blur-xl"
@@ -452,8 +473,15 @@ export default function Reader() {
             position={wordIndex}
             totalWords={doc.wordCount}
             wpm={settings.wpm}
-            onSeek={(w) => player.seek(Math.floor(w / settings.chunkSize))}
+            onSeek={(w) => seekToWord(w)}
           />
+          <Button
+            variant="ghost" size="icon"
+            onClick={() => setLyricsOpen(true)}
+            title="Lyrics view"
+            className="text-text-2 hover:text-text-1">
+            <AlignLeft className="w-4 h-4" />
+          </Button>
           {/* Overflow menu: skip / restart chapter */}
           <div className="relative">
             <Button variant="ghost" size="icon" onClick={() => setShowMore(o => !o)} title="More" className="text-text-2 hover:text-text-1">
@@ -498,6 +526,18 @@ export default function Reader() {
             }
           }}
           onBreak={() => { setChapterDone(null); }}
+        />
+      )}
+
+      {/* Lyrics (full-text) view */}
+      {lyricsOpen && (
+        <LyricsView
+          tokens={tokens}
+          currentIndex={player.index}
+          chapters={chapters}
+          chunkSize={settings.chunkSize}
+          onSeekChunk={(chunkIdx) => seekToWord(chunkIdx * settings.chunkSize)}
+          onClose={() => setLyricsOpen(false)}
         />
       )}
 
