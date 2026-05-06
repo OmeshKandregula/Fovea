@@ -144,8 +144,8 @@ export default function Reader() {
         </Button>
       </header>
 
-      {/* Word display */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6">
+      {/* Word display - touch gesture surface */}
+      <div {...bind()} className="flex-1 flex flex-col items-center justify-center px-6 reader-touch">
         <div className="w-full max-w-3xl">
           <WordDisplay token={player.token} fontSizeClass={fontSizePx(settings.fontSize)} fontFamilyClass={fontFamilyClass(settings.fontFamily)} />
           {player.showBreak && <div className="mx-auto mt-12 h-px w-32 bg-primary/40" />}
@@ -170,7 +170,7 @@ export default function Reader() {
       </div>
 
       {/* Bottom controls */}
-      <footer className={`px-6 py-6 transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      <footer className={`px-6 py-6 safe-bottom transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <div className="max-w-3xl mx-auto space-y-4">
           <div className="h-1 bg-secondary rounded-full overflow-hidden">
             <div className="h-full bg-gradient-primary transition-all" style={{ width: `${progress}%` }} />
