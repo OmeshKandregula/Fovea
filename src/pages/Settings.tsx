@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { InstallButton } from '@/components/InstallButton';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
+import { useVoices } from '@/hooks/use-tts';
+import { useMemo } from 'react';
 
 export default function Settings() {
   const settings = useStore(s => s.settings);
@@ -46,6 +48,9 @@ export default function Settings() {
         <Row label="Dark mode"><Switch checked={settings.theme === 'dark'} onCheckedChange={(v) => set({ theme: v ? 'dark' : 'light' })} /></Row>
         <Row label="Low-stim mode (mute animations)"><Switch checked={settings.lowStim} onCheckedChange={(v) => set({ lowStim: v })} /></Row>
       </Card>
+
+      <ImportSettings />
+      <VoiceoverSettings />
 
       <Card className="p-6 space-y-3">
         <h3 className="font-semibold">Install</h3>
