@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Upload, Trash2, FileText, Loader2, Search, Link as LinkIcon, BookOpen } from 'lucide-react';
+import { Plus, Upload, Trash2, FileText, Loader2, Search, Link as LinkIcon, BookOpen, X } from 'lucide-react';
 import { estimateMinutes } from '@/lib/rsvp';
 import { toast } from 'sonner';
 import { Cover } from '@/components/Cover';
