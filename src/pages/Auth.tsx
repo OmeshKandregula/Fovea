@@ -95,7 +95,8 @@ export default function Auth() {
           </p>
 
           <div className="mt-10 space-y-4">
-            <Button variant="outline" className="w-full rounded-full border-hairline-2 h-11 text-text-1 hover:bg-surface" onClick={handleGoogle}>
+            <Button variant="outline" className="w-full rounded-full border-hairline-2 h-11 text-text-1 hover:bg-surface gap-2" onClick={handleGoogle}>
+              <GoogleIcon />
               Continue with Google
             </Button>
             <div className="flex items-center gap-3">
@@ -105,20 +106,24 @@ export default function Auth() {
             </div>
             <Tabs defaultValue="signin">
               <TabsList className="grid grid-cols-2 w-full bg-surface">
-                <TabsTrigger value="signin">Sign in</TabsTrigger>
-                <TabsTrigger value="signup">Sign up</TabsTrigger>
+                <TabsTrigger value="signin" className="gap-2"><Mail className="h-3.5 w-3.5" />Sign in</TabsTrigger>
+                <TabsTrigger value="signup" className="gap-2"><Mail className="h-3.5 w-3.5" />Sign up</TabsTrigger>
               </TabsList>
               <TabsContent value="signin" className="space-y-3 pt-4">
                 <Field label="Email" value={email} onChange={setEmail} type="email" />
                 <Field label="Password" value={password} onChange={setPassword} type="password" />
-                <Button className="w-full rounded-full h-11" onClick={handleSignIn} disabled={loading}
-                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>Sign in</Button>
+                <Button className="w-full rounded-full h-11 gap-2" onClick={handleSignIn} disabled={loading}
+                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+                  <Mail className="h-4 w-4" /> Sign in with email
+                </Button>
               </TabsContent>
               <TabsContent value="signup" className="space-y-3 pt-4">
                 <Field label="Email" value={email} onChange={setEmail} type="email" />
                 <Field label="Password" value={password} onChange={setPassword} type="password" />
-                <Button className="w-full rounded-full h-11" onClick={handleSignUp} disabled={loading}
-                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>Create account</Button>
+                <Button className="w-full rounded-full h-11 gap-2" onClick={handleSignUp} disabled={loading}
+                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+                  <Mail className="h-4 w-4" /> Create account
+                </Button>
               </TabsContent>
             </Tabs>
           </div>
