@@ -541,8 +541,9 @@ export default function Reader() {
             className={settings.voiceover ? 'text-accent' : 'text-text-2'}>
             {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])" className="text-text-2 hover:text-text-1">
-            <ChevronRight />
+          <Button variant="ghost" size="icon" onClick={forward10s} title="Forward 10s" className="text-text-2 hover:text-text-1 relative">
+            <RotateCcw className="w-4 h-4 scale-x-[-1]" />
+            <span className="absolute -bottom-0.5 right-0 text-[8px] font-mono text-text-3">10</span>
           </Button>
           <div className="w-px h-5 bg-foreground/[0.10]" />
           {/* Chapter drawer trigger */}
