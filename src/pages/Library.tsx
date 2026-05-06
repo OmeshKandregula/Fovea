@@ -34,6 +34,12 @@ export default function Library() {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
 
+  const pendingMap = usePendingImports(s => s.items);
+  const pendingList = useMemo(() => Object.values(pendingMap).sort((a, b) => b.startedAt - a.startedAt), [pendingMap]);
+  const startPending = usePendingImports(s => s.start);
+  const updatePending = usePendingImports(s => s.update);
+  const finishPending = usePendingImports(s => s.finish);
+
   const guard = async <T,>(label: string, fn: () => Promise<T>) => {
     if (!user) return;
     setBusy(label);
@@ -45,51 +51,74 @@ export default function Library() {
   const handlePaste = () =>
     guard('paste', async () => {
       if (!text.trim()) return;
-      const doc = await importDocument(user!.id, { title: title.trim() || 'Untitled', text });
-      setOpen(false); setTitle(''); setText('');
-      navigate(`/read/${doc.id}`);
+      const pid = crypto.randomUUID();
+      startPending({ id: pid, title: title.trim() || 'Untitled', kind: 'paste', stage: 'extracting', progress: 20 });
+      try {
+        const doc = await importDocument(user!.id, { title: title.trim() || 'Untitled', text, pendingId: pid });
+        setOpen(false); setTitle(''); setText('');
+        navigate(`/read/${doc.id}`);
+      } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2000); throw e; }
     });
   const onTxtFile = (file: File) => guard('txt', async () => {
-    const t = await file.text();
-    const doc = await importDocument(user!.id, { title: file.name.replace(/\.[^.]+$/, ''), text: t });
-    navigate(`/read/${doc.id}`);
+    const pid = crypto.randomUUID();
+    const baseTitle = file.name.replace(/\.[^.]+$/, '');
+    startPending({ id: pid, title: baseTitle, kind: 'txt', stage: 'extracting', progress: 15 });
+    try {
+      const t = await file.text();
+      const doc = await importDocument(user!.id, { title: baseTitle, text: t, pendingId: pid });
+      navigate(`/read/${doc.id}`);
+    } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2000); throw e; }
   });
   const onPdfFile = (file: File) => guard('pdf', async () => {
-    toast.info('Extracting PDF text…');
-    const buf = await file.arrayBuffer();
-    const { text, lines } = await extractPdf(buf);
-    if (!text.trim()) throw new Error('No selectable text found in PDF.');
-    const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
-    const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
-    if (up.error) throw up.error;
-    const doc = await importDocument(user!.id, {
-      title: file.name.replace(/\.pdf$/i, ''), text, format: 'pdf', storagePath: path,
-      detect: { kind: 'pdf', lines },
-    });
-    navigate(`/read/${doc.id}`);
+    const pid = crypto.randomUUID();
+    const baseTitle = file.name.replace(/\.pdf$/i, '');
+    startPending({ id: pid, title: baseTitle, kind: 'pdf', stage: 'extracting', progress: 10, message: 'Extracting PDF text…' });
+    try {
+      const buf = await file.arrayBuffer();
+      const { text, lines } = await extractPdf(buf);
+      if (!text.trim()) throw new Error('No selectable text found in PDF.');
+      updatePending(pid, { stage: 'uploading', progress: 30, message: 'Uploading to your library…' });
+      const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
+      const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
+      if (up.error) throw up.error;
+      const doc = await importDocument(user!.id, {
+        title: baseTitle, text, format: 'pdf', storagePath: path,
+        detect: { kind: 'pdf', lines }, pendingId: pid,
+      });
+      navigate(`/read/${doc.id}`);
+    } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2500); throw e; }
   });
   const onEpubFile = (file: File) => guard('epub', async () => {
-    toast.info('Parsing EPUB…');
-    const ep = await extractEpub(file);
-    const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
-    const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
-    if (up.error) throw up.error;
-    const doc = await importDocument(user!.id, {
-      title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl,
-      detect: { kind: 'epub', chapters: ep.chapters },
-    });
-    navigate(`/read/${doc.id}`);
+    const pid = crypto.randomUUID();
+    const baseTitle = file.name.replace(/\.epub$/i, '');
+    startPending({ id: pid, title: baseTitle, kind: 'epub', stage: 'extracting', progress: 12, message: 'Parsing EPUB…' });
+    try {
+      const ep = await extractEpub(file);
+      updatePending(pid, { stage: 'uploading', progress: 32, title: ep.title || baseTitle, message: 'Uploading…' });
+      const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
+      const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
+      if (up.error) throw up.error;
+      const doc = await importDocument(user!.id, {
+        title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl,
+        detect: { kind: 'epub', chapters: ep.chapters }, pendingId: pid,
+      });
+      navigate(`/read/${doc.id}`);
+    } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2500); throw e; }
   });
   const onUrlImport = () => guard('url', async () => {
     if (!url.trim()) return;
-    toast.info('Fetching article…');
-    const art = await extractArticle(url.trim());
-    const doc = await importDocument(user!.id, {
-      title: art.title, author: art.author, text: art.text, format: 'article', sourceUrl: art.sourceUrl,
-      detect: { kind: 'html', sections: art.sections },
-    });
-    setUrl('');
-    navigate(`/read/${doc.id}`);
+    const pid = crypto.randomUUID();
+    startPending({ id: pid, title: url.trim(), kind: 'article', stage: 'extracting', progress: 15, message: 'Fetching article…' });
+    try {
+      const art = await extractArticle(url.trim());
+      updatePending(pid, { title: art.title, progress: 35 });
+      const doc = await importDocument(user!.id, {
+        title: art.title, author: art.author, text: art.text, format: 'article', sourceUrl: art.sourceUrl,
+        detect: { kind: 'html', sections: art.sections }, pendingId: pid,
+      });
+      setUrl('');
+      navigate(`/read/${doc.id}`);
+    } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2500); throw e; }
   });
 
   const handleDelete = async (id: string, storagePath?: string) => {
