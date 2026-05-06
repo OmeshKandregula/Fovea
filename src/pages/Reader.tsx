@@ -560,9 +560,9 @@ export default function Reader() {
           />
           <Button
             variant="ghost" size="icon"
-            onClick={() => setLyricsOpen(true)}
-            title="Lyrics view"
-            className="text-text-2 hover:text-text-1">
+            onClick={() => setLyricsOpen(o => !o)}
+            title={lyricsOpen ? 'Back to RSVP' : 'Lyrics view'}
+            className={lyricsOpen ? 'text-accent' : 'text-text-2 hover:text-text-1'}>
             <AlignLeft className="w-4 h-4" />
           </Button>
           {/* Overflow menu: skip / restart chapter */}
