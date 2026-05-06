@@ -240,7 +240,8 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
               </div>
             </div>
           )}
-        </>
+        </>,
+        document.body
       )}
     </>
   );
