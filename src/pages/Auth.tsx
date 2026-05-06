@@ -42,43 +42,77 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen grid place-items-center safe-x safe-top safe-bottom px-6"
-      style={{ background: 'radial-gradient(ellipse at top, hsl(var(--primary) / 0.15), transparent 60%), hsl(var(--background))' }}>
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-primary shadow-glow grid place-items-center">
-            <span className="text-primary-foreground font-bold text-2xl">F</span>
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight">FocusFlow</h1>
-          <p className="text-muted-foreground text-sm">Speed reading built for ADHD brains.</p>
+    <div className="min-h-screen grid grid-cols-1 md:grid-cols-2 safe-x bg-background text-foreground">
+      {/* Left: editorial art */}
+      <div className="hidden md:block relative overflow-hidden bg-bg-2">
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(160deg, hsl(240 12% 11%) 0%, hsl(240 17% 4%) 100%)' }} />
+        <div className="absolute" style={{
+          width: '70%', height: '70%', top: '15%', left: '15%', borderRadius: '50%',
+          background: 'radial-gradient(circle, hsl(var(--accent) / 0.18) 0%, hsl(var(--accent) / 0.02) 50%, transparent 70%)',
+        }} />
+        <svg viewBox="0 0 600 800" className="absolute inset-0 w-full h-full">
+          <defs>
+            <linearGradient id="line1" x1="0" x2="1">
+              <stop offset="0%" stopColor="hsl(var(--foreground))" stopOpacity="0" />
+              <stop offset="50%" stopColor="hsl(var(--foreground))" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="hsl(var(--foreground))" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {Array.from({ length: 24 }).map((_, i) => (
+            <line key={i} x1={80} y1={150 + i * 22} x2={520 - (i % 5) * 30} y2={150 + i * 22}
+              stroke={i === 11 ? 'hsl(var(--orp))' : 'url(#line1)'}
+              strokeWidth={i === 11 ? 1.5 : 1}
+              opacity={i === 11 ? 1 : 0.5}
+              style={i === 11 ? { filter: 'drop-shadow(0 0 6px hsl(var(--orp) / 0.6))' } : undefined} />
+          ))}
+          <circle cx="300" cy="392" r="4" fill="hsl(var(--orp))" style={{ filter: 'drop-shadow(0 0 8px hsl(var(--orp) / 0.8))' }} />
+        </svg>
+        <div className="font-display absolute left-12 bottom-12 text-[120px] italic leading-[0.85] opacity-[0.08]" style={{ letterSpacing: '-0.05em' }}>
+          read<br />well
         </div>
+        <div className="font-mono absolute top-8 right-8 text-[11px] text-text-3 tracking-[0.3em]">EST. 2026 · NO. 001</div>
+      </div>
 
-        <Card className="p-6 space-y-4">
-          <Button variant="outline" className="w-full" onClick={handleGoogle}>
-            Continue with Google
-          </Button>
-          <div className="flex items-center gap-3">
-            <div className="h-px bg-border flex-1" />
-            <span className="text-xs text-muted-foreground">or</span>
-            <div className="h-px bg-border flex-1" />
+      {/* Right: form */}
+      <div className="grid place-items-center px-6 md:px-20 py-12">
+        <div className="w-full max-w-md animate-fade-up">
+          <div className="font-mono text-[11px] text-accent tracking-[0.3em] uppercase mb-10">FocusFlow</div>
+          <h1 className="font-display text-4xl md:text-[56px] font-normal leading-[1.0] m-0" style={{ letterSpacing: '-0.03em' }}>
+            Read more. <em className="italic font-medium text-accent">Actually</em> finish things.
+          </h1>
+          <p className="text-text-2 text-[15px] leading-relaxed mt-6 max-w-sm">
+            Speed reading for brains that move fast. One word at a time, gently, until the book is done.
+          </p>
+
+          <div className="mt-10 space-y-4">
+            <Button variant="outline" className="w-full rounded-full border-hairline-2 h-11 text-text-1 hover:bg-surface" onClick={handleGoogle}>
+              Continue with Google
+            </Button>
+            <div className="flex items-center gap-3">
+              <div className="h-px bg-hairline flex-1" />
+              <span className="font-mono text-[10px] text-text-3 tracking-widest uppercase">or</span>
+              <div className="h-px bg-hairline flex-1" />
+            </div>
+            <Tabs defaultValue="signin">
+              <TabsList className="grid grid-cols-2 w-full bg-surface">
+                <TabsTrigger value="signin">Sign in</TabsTrigger>
+                <TabsTrigger value="signup">Sign up</TabsTrigger>
+              </TabsList>
+              <TabsContent value="signin" className="space-y-3 pt-4">
+                <Field label="Email" value={email} onChange={setEmail} type="email" />
+                <Field label="Password" value={password} onChange={setPassword} type="password" />
+                <Button className="w-full rounded-full h-11" onClick={handleSignIn} disabled={loading}
+                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>Sign in</Button>
+              </TabsContent>
+              <TabsContent value="signup" className="space-y-3 pt-4">
+                <Field label="Email" value={email} onChange={setEmail} type="email" />
+                <Field label="Password" value={password} onChange={setPassword} type="password" />
+                <Button className="w-full rounded-full h-11" onClick={handleSignUp} disabled={loading}
+                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>Create account</Button>
+              </TabsContent>
+            </Tabs>
           </div>
-          <Tabs defaultValue="signin">
-            <TabsList className="grid grid-cols-2 w-full">
-              <TabsTrigger value="signin">Sign in</TabsTrigger>
-              <TabsTrigger value="signup">Sign up</TabsTrigger>
-            </TabsList>
-            <TabsContent value="signin" className="space-y-3 pt-3">
-              <Field label="Email" value={email} onChange={setEmail} type="email" />
-              <Field label="Password" value={password} onChange={setPassword} type="password" />
-              <Button className="w-full" onClick={handleSignIn} disabled={loading}>Sign in</Button>
-            </TabsContent>
-            <TabsContent value="signup" className="space-y-3 pt-3">
-              <Field label="Email" value={email} onChange={setEmail} type="email" />
-              <Field label="Password" value={password} onChange={setPassword} type="password" />
-              <Button className="w-full" onClick={handleSignUp} disabled={loading}>Create account</Button>
-            </TabsContent>
-          </Tabs>
-        </Card>
+        </div>
       </div>
     </div>
   );
@@ -87,8 +121,9 @@ export default function Auth() {
 function Field({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <Input type={type} value={value} onChange={e => onChange(e.target.value)} />
+      <Label className="font-mono text-[10px] tracking-[0.2em] uppercase text-text-3">{label}</Label>
+      <Input type={type} value={value} onChange={e => onChange(e.target.value)}
+        className="bg-surface border-hairline-2 h-11" />
     </div>
   );
 }
