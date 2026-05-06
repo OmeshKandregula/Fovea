@@ -236,6 +236,13 @@ export default function Reader() {
             <Button variant="outline" onClick={() => setSettings({ chunkSize: settings.chunkSize === 1 ? 2 : settings.chunkSize === 2 ? 3 : 1 })} className="rounded-full">
               {settings.chunkSize}× chunk
             </Button>
+            <Button
+              variant={settings.voiceover ? 'default' : 'ghost'}
+              size="icon"
+              onClick={() => setSettings({ voiceover: !settings.voiceover })}
+              title="Voiceover">
+              {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </Button>
             <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])"><ChevronRight /></Button>
           </div>
 
