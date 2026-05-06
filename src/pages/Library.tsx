@@ -215,31 +215,45 @@ export default function Library() {
         ))}
       </div>
 
-      {documents.length === 0 ? (
+      {documents.length === 0 && pendingList.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-hairline-2 p-12 text-center">
           <FileText className="w-10 h-10 text-text-3 mx-auto mb-3" />
           <p className="text-text-2">Your library is empty. Paste a URL, drop a PDF/EPUB, or paste text.</p>
         </div>
       ) : (
         <div className="space-y-16">
-          {books.length > 0 && (
+          {(books.length > 0 || pendingList.some(p => p.kind !== 'article')) && (
             <div>
-              <div className="eyebrow mb-2">{books.length} {books.length === 1 ? 'volume' : 'volumes'}</div>
+              <div className="eyebrow mb-2">
+                {books.length + pendingList.filter(p => p.kind !== 'article').length} {(books.length + pendingList.filter(p => p.kind !== 'article').length) === 1 ? 'volume' : 'volumes'}
+              </div>
               <h3 className="font-display text-2xl font-normal italic mb-6" style={{ letterSpacing: '-0.01em' }}>Books</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-7 gap-y-10 items-end">
-                {books.map((d, i) => (
-                  <div key={d.id} style={{ paddingTop: (i % 4 === 1 || i % 4 === 3) ? 28 : 0 }}>
-                    <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                {pendingList.filter(p => p.kind !== 'article').map((p, i) => (
+                  <div key={p.id} style={{ paddingTop: (i % 4 === 1 || i % 4 === 3) ? 28 : 0 }}>
+                    <PendingBookTile p={p} />
                   </div>
                 ))}
+                {books.map((d, i) => {
+                  const offset = pendingList.filter(p => p.kind !== 'article').length;
+                  const j = i + offset;
+                  return (
+                    <div key={d.id} style={{ paddingTop: (j % 4 === 1 || j % 4 === 3) ? 28 : 0 }}>
+                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
-          {articles.length > 0 && (
+          {(articles.length > 0 || pendingList.some(p => p.kind === 'article')) && (
             <div>
-              <div className="eyebrow mb-2">{articles.length} saved</div>
+              <div className="eyebrow mb-2">{articles.length + pendingList.filter(p => p.kind === 'article').length} saved</div>
               <h3 className="font-display text-2xl font-normal italic mb-2" style={{ letterSpacing: '-0.01em' }}>Articles & Quick Reads</h3>
               <div className="border-t border-hairline">
+                {pendingList.filter(p => p.kind === 'article').map(p => (
+                  <PendingArticleRow key={p.id} p={p} />
+                ))}
                 {articles.map(d => (
                   <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
                 ))}
