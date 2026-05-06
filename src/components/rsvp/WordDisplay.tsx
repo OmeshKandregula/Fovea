@@ -143,7 +143,7 @@ export function useRsvpPlayer({ tokens, initialIndex = 0, wpm, speedRamp, extern
       setIndex(i => i + 1);
     }, delay);
     return () => { if (timerRef.current) window.clearTimeout(timerRef.current); };
-  }, [index, playing, tokens, effectiveWpm]);
+  }, [index, playing, tokens, effectiveWpm, externalDrive]);
 
   const play = useCallback(() => { startedAtRef.current = Date.now(); setPlaying(true); }, []);
   const pause = useCallback(() => setPlaying(false), []);
