@@ -451,21 +451,7 @@ export default function Reader() {
         <div className="font-mono text-xs text-text-2 uppercase tracking-[0.06em] truncate max-w-md">
           {doc.title}{doc.author ? ` · ${doc.author}` : ''}
         </div>
-        <div className="flex items-center gap-2">
-          <SyncQualityBadge chapters={chapters} totalWords={doc.wordCount} />
-          <JumpToWord
-            totalWords={doc.wordCount}
-            wpm={settings.wpm}
-            onJump={(w) => seekToWord(w)}
-            compact
-          />
-          <button onClick={rewind10s}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border text-accent transition-colors"
-            style={{ background: 'hsl(var(--accent) / 0.06)', borderColor: 'hsl(var(--accent) / 0.20)' }}>
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="text-xs tracking-wide">Recover · 10s</span>
-          </button>
-        </div>
+        <div className="flex items-center gap-2" />
       </header>
 
       {/* Word display - touch gesture surface */}
