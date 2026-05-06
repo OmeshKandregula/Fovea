@@ -7,6 +7,8 @@ export interface ArticleResult {
   text: string;
   sourceUrl: string;
   source: string; // display label e.g. "Substack" or domain
+  /** Section markers from <h2>/<h3> headings in reading order. */
+  sections: { title: string; level: 2 | 3; wordOffset: number }[];
 }
 
 const SUBSTACK_STRIP = [
