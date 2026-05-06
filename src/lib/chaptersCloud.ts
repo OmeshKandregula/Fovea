@@ -97,7 +97,7 @@ export const chaptersCloud = {
 
   async update(chapterId: string, patch: Partial<Chapter>): Promise<void> {
     const map: Record<string, any> = {
-      title: 'title', isInQueue: 'is_in_queue', queueOrder: 'queue_order',
+      title: 'title', chapterNumber: 'chapter_number', isInQueue: 'is_in_queue', queueOrder: 'queue_order',
       isBookmarked: 'is_bookmarked', status: 'status', completedAt: 'completed_at',
       startPosition: 'start_position', endPosition: 'end_position', wordCount: 'word_count',
     };
