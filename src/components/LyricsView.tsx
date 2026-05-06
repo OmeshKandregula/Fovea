@@ -108,10 +108,17 @@ export function LyricsView({
             </div>
           </div>
         </div>
-        {/* Inline chapter scrubber so users can navigate without leaving lyrics */}
+        {/* Scrubbers: current chapter (if any) + whole-book Audible-style timeline */}
         {currentChapter && (
           <ChapterScrubber chapter={currentChapter} wordIndex={wordIndex} wpm={wpm} onSeek={onSeekWord} />
         )}
+        <BookScrubber chapters={chapters} totalWords={totalWords} wordIndex={wordIndex} wpm={wpm} onSeek={onSeekWord} />
+        <div className="flex items-center justify-between gap-3">
+          <div className="font-mono text-[9px] tracking-[0.3em] uppercase text-text-3 hidden md:block">
+            Space play/pause · ←/→ ±10% WPM · Esc back
+          </div>
+          <JumpToWord totalWords={totalWords} wpm={wpm} onJump={onSeekWord} compact />
+        </div>
       </div>
 
       {/* Fade masks */}
