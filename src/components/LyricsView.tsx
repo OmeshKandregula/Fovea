@@ -134,7 +134,10 @@ export function LyricsView({
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-32 z-[1]"
         style={{ background: 'linear-gradient(0deg, hsl(var(--background)) 0%, transparent 100%)' }} />
 
-      <div className="h-full overflow-y-auto px-6 pt-72 pb-32">
+      <div
+        className="h-full overflow-y-auto px-6 pt-72 pb-32"
+        onWheel={() => { userScrollingUntil.current = Date.now() + 2500; }}
+        onTouchMove={() => { userScrollingUntil.current = Date.now() + 2500; }}>
         <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;
