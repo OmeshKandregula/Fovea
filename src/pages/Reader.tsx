@@ -9,7 +9,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
+import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
 
 export default function Reader() {
   const { id } = useParams();
