@@ -500,15 +500,17 @@ export default function Reader() {
         )}
       </div>
 
-      {/* Audiobook-style chapter scrubber */}
-      {currentChapter && (
-        <div className={`absolute bottom-28 left-0 right-0 px-6 transition-opacity duration-300 z-20 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      {/* Audiobook-style scrubber: chapter in RSVP mode, whole-book in lyrics mode */}
+      <div className={`absolute bottom-28 left-0 right-0 px-6 transition-opacity duration-300 z-50 ${showControls || lyricsOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+        {lyricsOpen ? (
+          <BookScrubber chapters={chapters} totalWords={doc.wordCount} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
+        ) : currentChapter ? (
           <ChapterScrubber chapter={currentChapter} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
-        </div>
-      )}
+        ) : null}
+      </div>
 
       {/* Bottom controls */}
-      <footer className={`absolute bottom-8 left-0 right-0 flex justify-center safe-bottom transition-all duration-300 z-20 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
+      <footer className={`absolute bottom-8 left-0 right-0 flex justify-center safe-bottom transition-all duration-300 z-50 ${showControls || lyricsOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
         <div className="flex items-center gap-4 px-5 py-3 rounded-full border border-hairline backdrop-blur-xl"
           style={{ background: 'hsl(var(--surface) / 0.7)' }}>
           <Button variant="ghost" size="icon" onClick={rewind10s} title="Back 10s" className="text-text-2 hover:text-text-1 relative">
