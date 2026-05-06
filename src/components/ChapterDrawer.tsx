@@ -132,7 +132,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
               </div>
 
               <div className="mt-3 flex items-center gap-2 text-[11px] text-text-2 font-mono">
-                <span>Ch {currentChapter?.chapterNumber ?? 1} of {chapters.length}</span>
+                <span>Ch {currentChapter ? chapterLabel(currentChapter) : '—'} of {chapters.length}</span>
                 <span className="text-text-3">·</span>
                 <span>{overall}% complete</span>
               </div>
