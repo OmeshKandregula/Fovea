@@ -5,6 +5,7 @@ import { cloud } from './cloud';
 import { useStore, type Document } from './store';
 import { toast } from 'sonner';
 import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, type DetectionResult } from './chapters';
+import { reanchorChapters } from './chapterAnchor';
 import { chaptersCloud, useChaptersStore } from './chaptersCloud';
 import { usePendingImports } from './pendingImports';
 import type { PdfLine } from './pdf';
