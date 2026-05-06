@@ -9,12 +9,15 @@ import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
+import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX, MoreHorizontal, SkipForward, Repeat } from 'lucide-react';
 import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
 import { useAmbient } from '@/lib/ambient';
 import { SessionEndCard } from '@/components/SessionEndCard';
 import { supabase } from '@/integrations/supabase/client';
 import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
+import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
+import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
+import { chaptersCloud, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
 
 export default function Reader() {
   const { id } = useParams();
