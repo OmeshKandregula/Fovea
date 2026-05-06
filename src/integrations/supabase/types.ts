@@ -25,8 +25,10 @@ export type Database = {
           id: string
           last_read_at: string | null
           position: number
+          quiz: Json | null
           source_url: string | null
           storage_path: string | null
+          summary: string | null
           title: string
           user_id: string
           word_count: number
@@ -41,8 +43,10 @@ export type Database = {
           id?: string
           last_read_at?: string | null
           position?: number
+          quiz?: Json | null
           source_url?: string | null
           storage_path?: string | null
+          summary?: string | null
           title: string
           user_id: string
           word_count?: number
@@ -57,8 +61,10 @@ export type Database = {
           id?: string
           last_read_at?: string | null
           position?: number
+          quiz?: Json | null
           source_url?: string | null
           storage_path?: string | null
+          summary?: string | null
           title?: string
           user_id?: string
           word_count?: number
