@@ -31,6 +31,18 @@ export type Settings = {
   theme: 'light' | 'dark';
   lowStim: boolean;
   speedRamp: boolean;
+  // Cleaning
+  autoClean: boolean;
+  showCleanSummary: boolean;
+  stripBibliography: boolean;
+  stripFootnotes: boolean;
+  // TTS
+  voiceover: boolean;
+  voiceMode: 'word' | 'sentence';
+  voiceURI?: string;
+  voicePitch: number;
+  voiceVolume: number;
+  voiceRateBoost: number;
 };
 
 type State = {
@@ -55,6 +67,10 @@ export const useStore = create<State>()(
       settings: {
         wpm: 300, chunkSize: 1, fontSize: 'L', fontFamily: 'sans',
         theme: 'dark', lowStim: false, speedRamp: false,
+        autoClean: true, showCleanSummary: true,
+        stripBibliography: true, stripFootnotes: true,
+        voiceover: false, voiceMode: 'sentence',
+        voicePitch: 1, voiceVolume: 0.8, voiceRateBoost: 0,
       },
       streak: { count: 0, freezes: 1, history: {} },
       addDocument: (d) => {
