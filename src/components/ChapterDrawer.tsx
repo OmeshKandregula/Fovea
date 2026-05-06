@@ -98,7 +98,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
         className="text-text-2 hover:text-text-1 transition-colors p-2 rounded-full inline-flex items-center gap-2 cursor-pointer">
         <Menu className="w-4 h-4" />
         <span className="font-mono text-[10px] tracking-[0.25em] uppercase hidden sm:inline">
-          {hasChapters ? (currentChapter ? `Ch ${currentChapter.chapterNumber}` : 'Chapters') : 'Chapters'}
+          {hasChapters ? (currentChapter ? `Ch ${chapterLabel(currentChapter)}` : 'Chapters') : 'Chapters'}
         </span>
       </button>
 
