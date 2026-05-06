@@ -122,12 +122,12 @@ export function LyricsView({
       </div>
 
       {/* Fade masks */}
-      <div className="pointer-events-none fixed top-32 left-0 right-0 h-20 z-[1]"
+      <div className="pointer-events-none fixed top-56 left-0 right-0 h-20 z-[1]"
         style={{ background: 'linear-gradient(180deg, hsl(var(--background)) 0%, transparent 100%)' }} />
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-32 z-[1]"
         style={{ background: 'linear-gradient(0deg, hsl(var(--background)) 0%, transparent 100%)' }} />
 
-      <div className="h-full overflow-y-auto px-6 pt-44 pb-32">
+      <div className="h-full overflow-y-auto px-6 pt-72 pb-32">
         <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;
