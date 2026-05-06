@@ -62,10 +62,32 @@ export async function extractEpub(file: File): Promise<EpubResult> {
   }
 
   return {
-    title: meta?.title || file.name.replace(/\.epub$/i, ''),
+    title: (meta?.title && String(meta.title).trim()) || cleanFilenameTitle(file.name),
     author: meta?.creator,
     coverDataUrl,
     text: parts.join('\n\n'),
     chapters,
   };
 }
+
+/**
+ * Best-effort book title from a messy filename like:
+ *   "Wayne, Corey - How to Be a 3% Man (2017, Publisher) - libgen.li.epub"
+ * → "How to Be a 3% Man"
+ */
+function cleanFilenameTitle(name: string): string {
+  let s = name.replace(/\.epub$/i, '');
+  // Remove parens/brackets content (years, publishers, formats)
+  s = s.replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, ' ');
+  // Drop common source suffixes
+  s = s.replace(/\b(libgen|z-?lib|annas[- ]?archive|epub|ebook|retail|kindle)\b[^-]*/gi, ' ');
+  // Split on " - " — assume the longest segment with letters is the title
+  const parts = s.split(/\s[-–—]\s/).map(p => p.trim()).filter(Boolean);
+  let title = parts.sort((a, b) => b.length - a.length)[0] || s;
+  // If it looks like "Last, First Middle" (author), drop and try next
+  if (/^[A-Z][a-z]+,\s+[A-Z]/.test(title) && parts.length > 1) {
+    title = parts.filter(p => p !== title).sort((a, b) => b.length - a.length)[0] || title;
+  }
+  return title.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || name;
+}
+
