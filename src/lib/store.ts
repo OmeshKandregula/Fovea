@@ -45,6 +45,12 @@ export type Settings = {
   voicePitch: number;
   voiceVolume: number;
   voiceRateBoost: number;
+  // Ambient
+  ambient: 'off' | 'brown' | 'pink' | 'rain' | 'cafe';
+  ambientVolume: number;
+  // Post-session
+  showSummary: boolean;
+  showQuiz: boolean;
 };
 
 type State = {
