@@ -54,6 +54,7 @@ export default function Reader() {
     initialIndex: Math.min(doc?.position ?? 0, Math.max(0, tokens.length - 1)),
     wpm: settings.wpm,
     speedRamp: settings.speedRamp,
+    externalDrive: settings.voiceover, // TTS drives index when voiceover is on
   });
 
   // persist position throttled — local + cloud
