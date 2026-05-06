@@ -123,5 +123,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     const total = ruled.removedWords + aiRemoved;
     if (total > 0) toast.success(`Cleaned ${total.toLocaleString()} words of boilerplate.`);
   }
+  updateP({ progress: 100 });
+  if (pid) setTimeout(() => usePendingImports.getState().finish(pid), 400);
   return doc;
 }
