@@ -60,7 +60,7 @@ export function Cover({ data, w = 200, h = 300, lift = false, className }: Props
     transition: 'transform .25s var(--ease), box-shadow .25s var(--ease)',
   };
 
-  const [imgFailed, setImgFailed] = useStateSafe(false);
+  const [imgFailed, setImgFailed] = useState(false);
   if (coverUrl && !imgFailed) {
     return (
       <div className={className} style={{ ...common, background: bg2 }}>
