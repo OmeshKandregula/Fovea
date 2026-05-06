@@ -455,7 +455,7 @@ export default function Reader() {
           <div className="mt-12 text-center space-y-3">
             <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-text-3">Last left off</div>
             <div className="text-text-2 text-sm">
-              {currentChapter ? <>Chapter {currentChapter.chapterNumber} · {currentChapter.title}</> : <>{Math.round(progress)}% through</>}
+              {currentChapter ? <>Chapter {chapterLabel(currentChapter)} · {currentChapter.title}</> : <>{Math.round(progress)}% through</>}
             </div>
             <div className="flex items-center justify-center gap-3 pt-1">
               <Button size="lg" onClick={player.play} className="rounded-full px-8 animate-pulse-glow"
