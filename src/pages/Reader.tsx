@@ -25,7 +25,7 @@ import { SyncQualityBadge } from '@/components/SyncQualityBadge';
 import { JumpToWord } from '@/components/JumpToWord';
 import { extractEpub } from '@/lib/epub';
 import { ruleClean, countWords } from '@/lib/clean';
-import { fromOffsets } from '@/lib/chapters';
+import { fromOffsets, isPoorChapterSplit, splitEqual } from '@/lib/chapters';
 import { reanchorChapters } from '@/lib/chapterAnchor';
 import { toast } from 'sonner';
 
@@ -85,7 +85,8 @@ export default function Reader() {
         if (chapters.length) await chaptersCloud.deleteMany(chapters.map(c => c.id));
         const detected = fromOffsets(ep.chapters, 'epub_native');
         const anchored = reanchorChapters(detected.chapters, cleaned);
-        const inserted = await chaptersCloud.insertDetected(user.id, doc.id, anchored, detected.method, totalWords);
+        const finalDetection = isPoorChapterSplit(anchored, totalWords) ? splitEqual(cleaned) : { ...detected, chapters: anchored };
+        const inserted = await chaptersCloud.insertDetected(user.id, doc.id, finalDetection.chapters, finalDetection.method, totalWords);
         setChapters(doc.id, inserted);
         toast.success('EPUB repaired.');
       } catch (e: any) {
