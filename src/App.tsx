@@ -16,7 +16,7 @@ import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
 
-function ProtectedRoutes() {
+function AppRoutes() {
   const { user, loading } = useAuth();
   const location = useLocation();
   useCloudHydrate(user?.id);
@@ -24,12 +24,11 @@ function ProtectedRoutes() {
   if (loading) {
     return <div className="min-h-screen grid place-items-center text-muted-foreground">Loading…</div>;
   }
-  if (!user && location.pathname !== '/auth') {
-    return <Navigate to="/auth" replace state={{ from: location }} />;
+  if (!user) {
+    if (location.pathname !== '/auth') return <Navigate to="/auth" replace />;
+    return <Routes><Route path="/auth" element={<Auth />} /></Routes>;
   }
-  if (user && location.pathname === '/auth') {
-    return <Navigate to="/" replace />;
-  }
+  if (location.pathname === '/auth') return <Navigate to="/" replace />;
   return (
     <AppShell>
       <Routes>
@@ -38,7 +37,6 @@ function ProtectedRoutes() {
         <Route path="/read/:id" element={<Reader />} />
         <Route path="/stats" element={<Stats />} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="/auth" element={<Auth />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppShell>
