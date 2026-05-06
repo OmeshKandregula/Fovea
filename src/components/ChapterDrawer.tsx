@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, Star, CheckCircle2, SkipForward, Bookmark, X, ListChecks, Clock } from 'lucide-react';
-import { Chapter, chaptersCloud, fmtTime, useChaptersStore } from '@/lib/chaptersCloud';
+import { Chapter, chaptersCloud, fmtTime, chapterLabel, useChaptersStore } from '@/lib/chaptersCloud';
 import { useStore } from '@/lib/store';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
