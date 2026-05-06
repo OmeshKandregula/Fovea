@@ -400,8 +400,72 @@ export default function Reader() {
           <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])" className="text-text-2 hover:text-text-1">
             <ChevronRight />
           </Button>
+          <div className="w-px h-5 bg-foreground/[0.10]" />
+          {/* Chapter drawer trigger */}
+          <ChapterDrawer
+            documentId={doc.id}
+            documentTitle={doc.title}
+            position={wordIndex}
+            totalWords={doc.wordCount}
+            wpm={settings.wpm}
+            onSeek={(w) => player.seek(Math.floor(w / settings.chunkSize))}
+          />
+          {/* Overflow menu: skip / restart chapter */}
+          <div className="relative">
+            <Button variant="ghost" size="icon" onClick={() => setShowMore(o => !o)} title="More" className="text-text-2 hover:text-text-1">
+              <MoreHorizontal className="w-4 h-4" />
+            </Button>
+            {showMore && currentChapter && (
+              <div className="absolute bottom-12 right-0 z-40 rounded-xl border border-hairline backdrop-blur-xl py-1 min-w-[200px]"
+                style={{ background: 'hsl(var(--surface) / 0.95)' }}
+                onMouseLeave={() => setShowMore(false)}>
+                <button onClick={() => { setShowMore(false); skipChapter(); }}
+                  className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-text-2 hover:text-text-1 hover:bg-foreground/[0.04] text-left">
+                  <SkipForward className="w-3.5 h-3.5" /> Skip chapter
+                </button>
+                <button onClick={() => { setShowMore(false); restartChapter(); }}
+                  className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] text-text-2 hover:text-text-1 hover:bg-foreground/[0.04] text-left">
+                  <Repeat className="w-3.5 h-3.5" /> Restart chapter
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </footer>
+
+      {/* Chapter complete interstitial */}
+      {chapterDone && (
+        <ChapterCompleteScreen
+          chapter={chapterDone.chapter}
+          wordsRead={chapterDone.wordsRead}
+          secondsTaken={chapterDone.secondsTaken}
+          hasNext={!!nextQueuedChapter(chapters, chapterDone.chapter.id)}
+          onNext={() => {
+            const next = nextQueuedChapter(chapters, chapterDone.chapter.id);
+            setChapterDone(null);
+            if (next) {
+              player.seek(Math.floor(next.startPosition / settings.chunkSize));
+              player.play();
+            } else {
+              setBookDone(true);
+            }
+          }}
+          onBreak={() => { setChapterDone(null); }}
+        />
+      )}
+
+      {/* Book complete celebration */}
+      {bookDone && (
+        <BookCompleteScreen
+          title={doc.title}
+          author={doc.author}
+          wordsRead={doc.wordCount}
+          totalSeconds={Math.max(60, Math.round(doc.wordCount / Math.max(60, settings.wpm) * 60))}
+          avgWpm={settings.wpm}
+          daysToFinish={Math.max(1, Math.round((Date.now() - doc.createdAt) / 86400000))}
+          onClose={() => { setBookDone(false); navigate('/library'); }}
+        />
+      )}
     </div>
   );
 }
