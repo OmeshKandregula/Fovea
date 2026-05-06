@@ -19,11 +19,13 @@ export function useCloudHydrate(userId: string | undefined) {
       if (cancelled) return;
       const docs = (docsRes.data ?? []).map(d => ({
         id: d.id, title: d.title, author: d.author ?? undefined,
-        text: d.content ?? '', wordCount: d.word_count, position: d.position,
+        text: (d as any).cleaned_content ?? d.content ?? '', wordCount: d.word_count, position: d.position,
         createdAt: new Date(d.created_at).getTime(),
         lastReadAt: d.last_read_at ? new Date(d.last_read_at).getTime() : undefined,
         storagePath: d.storage_path ?? undefined,
         format: d.format,
+        coverUrl: (d as any).cover_url ?? undefined,
+        sourceUrl: (d as any).source_url ?? undefined,
       }));
       const sessions = (sessRes.data ?? []).map(s => ({
         id: s.id, documentId: s.document_id ?? '',
@@ -49,14 +51,20 @@ export function useCloudHydrate(userId: string | undefined) {
 }
 
 export const cloud = {
-  async addDocument(userId: string, d: { title: string; author?: string; text: string; format?: string; storagePath?: string }) {
-    const wordCount = d.text.trim().split(/\s+/).filter(Boolean).length;
+  async addDocument(userId: string, d: { title: string; author?: string; text: string; format?: string; storagePath?: string; coverUrl?: string; sourceUrl?: string; cleanedContent?: string }) {
+    const wordCount = (d.cleanedContent ?? d.text).trim().split(/\s+/).filter(Boolean).length;
     const { data, error } = await supabase.from('documents').insert({
       user_id: userId, title: d.title, author: d.author, content: d.text,
+      cleaned_content: d.cleanedContent ?? null,
+      cover_url: d.coverUrl ?? null, source_url: d.sourceUrl ?? null,
       format: d.format ?? 'text', storage_path: d.storagePath, word_count: wordCount,
-    }).select().single();
+    } as any).select().single();
     if (error) throw error;
     return data;
+  },
+  async setCleaned(id: string, cleaned: string) {
+    const wordCount = cleaned.trim().split(/\s+/).filter(Boolean).length;
+    await supabase.from('documents').update({ cleaned_content: cleaned, word_count: wordCount } as any).eq('id', id);
   },
   async deleteDocument(id: string) {
     await supabase.from('documents').delete().eq('id', id);

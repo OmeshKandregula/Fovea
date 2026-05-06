@@ -9,7 +9,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2, Volume2, VolumeX } from 'lucide-react';
+import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
 
 export default function Reader() {
   const { id } = useParams();
@@ -111,6 +112,46 @@ export default function Reader() {
   // Wake lock during active reading
   useWakeLock(player.playing);
 
+  // ---- TTS voiceover ----
+  const ttsOpts = {
+    voiceURI: settings.voiceURI,
+    pitch: settings.voicePitch,
+    volume: settings.voiceVolume,
+    rateBoost: settings.voiceRateBoost,
+    mode: settings.voiceMode,
+  };
+  const speakWord = useWordSpeaker(ttsOpts, settings.wpm);
+  const speakSentence = useSentenceSpeaker(ttsOpts, settings.wpm);
+  const lastSentenceStart = useRef(-1);
+
+  // word mode: speak each word as it shows
+  useEffect(() => {
+    if (!settings.voiceover || !player.playing || settings.voiceMode !== 'word') return;
+    if (player.token) speakWord(player.token.word);
+  }, [player.index, player.playing, settings.voiceover, settings.voiceMode, player.token, speakWord]);
+
+  // sentence mode: when crossing into a new sentence, speak the whole sentence
+  useEffect(() => {
+    if (!settings.voiceover || !player.playing || settings.voiceMode !== 'sentence') return;
+    // find sentence start <= player.index
+    const start = (() => {
+      let s = 0;
+      for (const i of sentBoundaries) { if (i < player.index) s = i + 1; else break; }
+      return s;
+    })();
+    if (start === lastSentenceStart.current) return;
+    lastSentenceStart.current = start;
+    const end = sentBoundaries.find(i => i >= player.index) ?? tokens.length - 1;
+    const sentence = tokens.slice(start, end + 1).map(t => t.word).join(' ');
+    if (sentence.trim()) speakSentence(sentence);
+  }, [player.index, player.playing, settings.voiceover, settings.voiceMode, sentBoundaries, tokens, speakSentence]);
+
+  // stop speech on pause / unmount / toggle off
+  useEffect(() => {
+    if (!player.playing || !settings.voiceover) cancelSpeech();
+  }, [player.playing, settings.voiceover]);
+  useEffect(() => () => cancelSpeech(), []);
+
   // Touch gestures
   const lastTapRef = useRef(0);
   const bind = useDrag(({ swipe: [sx, sy], tap, touches }) => {
@@ -194,6 +235,13 @@ export default function Reader() {
             </Button>
             <Button variant="outline" onClick={() => setSettings({ chunkSize: settings.chunkSize === 1 ? 2 : settings.chunkSize === 2 ? 3 : 1 })} className="rounded-full">
               {settings.chunkSize}× chunk
+            </Button>
+            <Button
+              variant={settings.voiceover ? 'default' : 'ghost'}
+              size="icon"
+              onClick={() => setSettings({ voiceover: !settings.voiceover })}
+              title="Voiceover">
+              {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </Button>
             <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])"><ChevronRight /></Button>
           </div>

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { InstallButton } from '@/components/InstallButton';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
+import { useVoices } from '@/hooks/use-tts';
+import { useMemo } from 'react';
 
 export default function Settings() {
   const settings = useStore(s => s.settings);
@@ -46,6 +48,9 @@ export default function Settings() {
         <Row label="Dark mode"><Switch checked={settings.theme === 'dark'} onCheckedChange={(v) => set({ theme: v ? 'dark' : 'light' })} /></Row>
         <Row label="Low-stim mode (mute animations)"><Switch checked={settings.lowStim} onCheckedChange={(v) => set({ lowStim: v })} /></Row>
       </Card>
+
+      <ImportSettings />
+      <VoiceoverSettings />
 
       <Card className="p-6 space-y-3">
         <h3 className="font-semibold">Install</h3>
@@ -91,3 +96,74 @@ const Shortcut = ({ k, desc }: { k: string; desc: string }) => (
     <kbd className="px-2 py-0.5 rounded bg-secondary text-xs">{k}</kbd>
   </div>
 );
+
+function ImportSettings() {
+  const settings = useStore(s => s.settings);
+  const set = useStore(s => s.setSettings);
+  return (
+    <Card className="p-6 space-y-5">
+      <h3 className="font-semibold">Import & cleaning</h3>
+      <Row label="Auto-clean imports with AI"><Switch checked={settings.autoClean} onCheckedChange={(v) => set({ autoClean: v })} /></Row>
+      <Row label="Show cleaning summary"><Switch checked={settings.showCleanSummary} onCheckedChange={(v) => set({ showCleanSummary: v })} /></Row>
+      <Row label="Strip bibliography / references"><Switch checked={settings.stripBibliography} onCheckedChange={(v) => set({ stripBibliography: v })} /></Row>
+      <Row label="Strip footnote markers"><Switch checked={settings.stripFootnotes} onCheckedChange={(v) => set({ stripFootnotes: v })} /></Row>
+    </Card>
+  );
+}
+
+function VoiceoverSettings() {
+  const settings = useStore(s => s.settings);
+  const set = useStore(s => s.setSettings);
+  const voices = useVoices();
+  const grouped = useMemo(() => {
+    const m = new Map<string, SpeechSynthesisVoice[]>();
+    for (const v of voices) {
+      const lang = v.lang || 'other';
+      if (!m.has(lang)) m.set(lang, []);
+      m.get(lang)!.push(v);
+    }
+    return [...m.entries()].sort(([a], [b]) => (a.startsWith('en') ? -1 : b.startsWith('en') ? 1 : a.localeCompare(b)));
+  }, [voices]);
+
+  return (
+    <Card className="p-6 space-y-5">
+      <h3 className="font-semibold">Voiceover (text-to-speech)</h3>
+      <Row label="Enable voiceover"><Switch checked={settings.voiceover} onCheckedChange={(v) => set({ voiceover: v })} /></Row>
+      <Row label="Mode">
+        <div className="flex gap-1">
+          {(['sentence', 'word'] as const).map(m => (
+            <Button key={m} size="sm" variant={settings.voiceMode === m ? 'default' : 'outline'} onClick={() => set({ voiceMode: m })}>
+              {m === 'sentence' ? 'Sentence (recommended)' : 'Word'}
+            </Button>
+          ))}
+        </div>
+      </Row>
+      <div className="space-y-2">
+        <Label>Voice</Label>
+        <select
+          className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+          value={settings.voiceURI ?? ''}
+          onChange={e => set({ voiceURI: e.target.value || undefined })}>
+          <option value="">System default</option>
+          {grouped.map(([lang, vs]) => (
+            <optgroup key={lang} label={lang}>
+              {vs.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-2">
+        <div className="flex justify-between"><Label>Pitch</Label><span className="text-sm tabular-nums">{settings.voicePitch.toFixed(2)}</span></div>
+        <Slider value={[settings.voicePitch]} min={0.5} max={2} step={0.05} onValueChange={([v]) => set({ voicePitch: v })} />
+      </div>
+      <div className="space-y-2">
+        <div className="flex justify-between"><Label>Volume</Label><span className="text-sm tabular-nums">{settings.voiceVolume.toFixed(2)}</span></div>
+        <Slider value={[settings.voiceVolume]} min={0} max={1} step={0.05} onValueChange={([v]) => set({ voiceVolume: v })} />
+      </div>
+      <div className="space-y-2">
+        <div className="flex justify-between"><Label>Rate nudge</Label><span className="text-sm tabular-nums">{(settings.voiceRateBoost * 100).toFixed(0)}%</span></div>
+        <Slider value={[settings.voiceRateBoost]} min={-0.2} max={0.2} step={0.01} onValueChange={([v]) => set({ voiceRateBoost: v })} />
+      </div>
+    </Card>
+  );
+}
