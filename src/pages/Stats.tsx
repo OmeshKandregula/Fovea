@@ -257,6 +257,42 @@ export default function Stats() {
           </div>
         </div>
       </div>
+
+      {/* Sessions list — anchor target for heatmap / chart jumps */}
+      <div ref={sessionsRef} className="scroll-mt-10">
+        <div className="flex items-end justify-between mb-6">
+          <SectionTitle small={filterDate ? `Sessions on ${filterDate}` : 'Recent sessions'} title={filterDate ? new Date(filterDate).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : 'Latest reads'} />
+          {filterDate && (
+            <button onClick={() => setFilterDate(null)}
+              className="font-mono text-[10px] tracking-[0.25em] uppercase text-text-3 hover:text-text-1 transition-colors">
+              Clear filter ×
+            </button>
+          )}
+        </div>
+        {filteredSessions.length === 0 ? (
+          <div className="py-10 text-center text-text-2 text-sm border border-dashed border-hairline-2 rounded-2xl">No sessions to show.</div>
+        ) : (
+          <div className="border-t border-hairline">
+            {filteredSessions.map(s => {
+              const mins = Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000));
+              return (
+                <Link key={s.id} to={`/read/${s.documentId}`}
+                  className="grid grid-cols-[1fr_auto_auto_auto] gap-6 items-center py-4 border-b border-hairline hover:bg-surface/40 px-2 -mx-2 rounded transition-colors group">
+                  <div className="min-w-0">
+                    <div className="text-text-1 text-[14px] truncate group-hover:text-accent transition-colors">{docTitle(s.documentId)}</div>
+                    <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-text-3 mt-0.5">
+                      {new Date(s.startedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                    </div>
+                  </div>
+                  <div className="font-mono text-xs text-text-2 tabular-nums">{s.wordsRead.toLocaleString()} <span className="text-text-3">w</span></div>
+                  <div className="font-mono text-xs text-text-2 tabular-nums">{mins} <span className="text-text-3">min</span></div>
+                  <div className="font-mono text-xs text-accent tabular-nums">{s.wpm} <span className="text-text-3">wpm</span></div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
