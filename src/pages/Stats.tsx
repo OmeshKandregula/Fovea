@@ -1,7 +1,26 @@
 import { useStore } from '@/lib/store';
-import { Card } from '@/components/ui/card';
-import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { useMemo } from 'react';
+
+function BigMetric({ label, value, sub, mid }: { label: string; value: string; sub: string; mid?: boolean }) {
+  return (
+    <div className={`py-8 ${mid ? 'border-x border-hairline px-8' : ''}`}>
+      <div className="font-mono text-[10px] tracking-[0.25em] text-text-3 uppercase mb-3.5">{label}</div>
+      <div className="font-display text-[54px] font-normal text-text-1 leading-none mb-2" style={{ letterSpacing: '-0.03em' }}>
+        {value}
+      </div>
+      <div className="text-[13px] text-text-2 italic font-display">{sub}</div>
+    </div>
+  );
+}
+
+function SectionTitle({ small, title }: { small: string; title: string }) {
+  return (
+    <div className="mb-6">
+      <div className="eyebrow mb-2">{small}</div>
+      <h3 className="font-display text-2xl m-0 italic font-normal" style={{ letterSpacing: '-0.01em' }}>{title}</h3>
+    </div>
+  );
+}
 
 export default function Stats() {
   const sessions = useStore(s => s.sessions);
@@ -11,61 +30,177 @@ export default function Stats() {
   const totalMinutes = useMemo(() => sessions.reduce((s, x) => s + (x.endedAt - x.startedAt) / 60000, 0), [sessions]);
   const avgWpm = sessions.length ? Math.round(sessions.reduce((s, x) => s + x.wpm, 0) / sessions.length) : 0;
 
-  const trend = useMemo(() => [...sessions].reverse().slice(-30).map((s, i) => ({ i, wpm: s.wpm })), [sessions]);
-
-  // Calendar heatmap (last 91 days)
-  const days = useMemo(() => {
-    const out: { date: string; count: number }[] = [];
+  // 19 weeks heatmap
+  const weeks = 19;
+  const heatmap = useMemo(() => {
     const today = new Date();
-    for (let i = 90; i >= 0; i--) {
+    const out: { date: string; v: number; count: number }[] = [];
+    const max = Math.max(1, ...Object.values(streak.history));
+    for (let i = weeks * 7 - 1; i >= 0; i--) {
       const d = new Date(today); d.setDate(today.getDate() - i);
       const key = d.toISOString().slice(0, 10);
-      out.push({ date: key, count: streak.history[key] ?? 0 });
+      const count = streak.history[key] ?? 0;
+      const v = count === 0 ? 0 : Math.min(4, Math.ceil((count / max) * 4));
+      out.push({ date: key, v, count });
     }
     return out;
   }, [streak.history]);
-  const max = Math.max(1, ...days.map(d => d.count));
+  const tones = [
+    'hsl(var(--foreground) / 0.03)',
+    'hsl(var(--accent) / 0.18)',
+    'hsl(var(--accent) / 0.40)',
+    'hsl(var(--accent) / 0.65)',
+    'hsl(var(--accent) / 0.95)',
+  ];
+
+  // WPM line — last 20 sessions
+  const wpmSeries = useMemo(() => [...sessions].reverse().slice(-20).map(s => s.wpm), [sessions]);
+  const W = 560, H = 200, P = 24;
+  const min = wpmSeries.length ? Math.min(...wpmSeries) - 20 : 0;
+  const max = wpmSeries.length ? Math.max(...wpmSeries) + 20 : 1;
+  const x = (i: number) => P + (i / Math.max(1, wpmSeries.length - 1)) * (W - 2 * P);
+  const y = (v: number) => H - P - ((v - min) / Math.max(1, max - min)) * (H - 2 * P);
+  const path = wpmSeries.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area = wpmSeries.length ? `${path} L${x(wpmSeries.length - 1)},${H - P} L${x(0)},${H - P} Z` : '';
+
+  // Week bars
+  const weekBars = useMemo(() => {
+    const today = new Date();
+    const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const out: { d: string; v: number }[] = [];
+    // Find Monday this week
+    const day = (today.getDay() + 6) % 7;
+    const monday = new Date(today); monday.setDate(today.getDate() - day);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday); d.setDate(monday.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      out.push({ d: labels[i], v: streak.history[key] ?? 0 });
+    }
+    return out;
+  }, [streak.history]);
+  const barMax = Math.max(1, ...weekBars.map(b => b.v));
+  const weekTotal = weekBars.reduce((s, b) => s + b.v, 0);
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Your reading</h1>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="p-5"><div className="text-xs text-muted-foreground">Total words</div><div className="text-3xl font-semibold mt-1">{totalWords.toLocaleString()}</div></Card>
-        <Card className="p-5"><div className="text-xs text-muted-foreground">Reading time</div><div className="text-3xl font-semibold mt-1">{Math.round(totalMinutes)}<span className="text-base text-muted-foreground"> min</span></div></Card>
-        <Card className="p-5"><div className="text-xs text-muted-foreground">Avg WPM</div><div className="text-3xl font-semibold mt-1">{avgWpm}</div></Card>
-        <Card className="p-5"><div className="text-xs text-muted-foreground">Day streak</div><div className="text-3xl font-semibold mt-1 text-accent">{streak.count}</div></Card>
+    <div className="max-w-[1240px] mx-auto px-6 md:px-14 pt-10 md:pt-14 pb-24">
+      {/* Header */}
+      <div className="mb-12">
+        <div className="eyebrow mb-3">The work, in numbers</div>
+        <h1 className="font-display text-4xl md:text-[48px] font-normal m-0" style={{ letterSpacing: '-0.025em' }}>
+          <em className="italic font-medium">How you've been reading</em>
+        </h1>
       </div>
 
-      <Card className="p-6">
-        <h3 className="font-semibold mb-4">WPM trend</h3>
-        <div className="h-48">
-          {trend.length > 1 ? (
-            <ResponsiveContainer>
-              <LineChart data={trend}>
-                <XAxis dataKey="i" hide />
-                <YAxis hide domain={['dataMin - 20', 'dataMax + 20']} />
-                <Tooltip contentStyle={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8 }} />
-                <Line type="monotone" dataKey="wpm" stroke="hsl(var(--primary))" strokeWidth={2.5} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          ) : <div className="h-full grid place-items-center text-muted-foreground text-sm">Read a few sessions to see your trend.</div>}
-        </div>
-      </Card>
+      {/* Big metric row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 border-y border-hairline mb-14">
+        <BigMetric label="Total words read" value={totalWords.toLocaleString()} sub={`across ${sessions.length} sessions`} />
+        <BigMetric mid label="Hours focused" value={(totalMinutes / 60).toFixed(1)} sub="and counting" />
+        <BigMetric label="Average WPM" value={String(avgWpm || '—')} sub={`${streak.count}-day streak`} />
+      </div>
 
-      <Card className="p-6">
-        <h3 className="font-semibold mb-4">Last 90 days</h3>
-        <div className="grid grid-flow-col grid-rows-7 gap-1">
-          {days.map(d => {
-            const intensity = d.count === 0 ? 0 : Math.min(1, d.count / max);
-            return (
-              <div key={d.date} title={`${d.date}: ${d.count} words`}
-                className="w-3.5 h-3.5 rounded-sm"
-                style={{ backgroundColor: d.count === 0 ? 'hsl(var(--secondary))' : `hsl(var(--primary) / ${0.3 + intensity * 0.7})` }} />
-            );
-          })}
+      {/* Heatmap */}
+      <div className="mb-16">
+        <SectionTitle small={`The last ${weeks} weeks`} title="Reading rhythm" />
+        <div className="overflow-x-auto">
+          <div className="flex gap-1.5 min-w-max">
+            <div className="flex flex-col gap-1.5 pr-2">
+              {['M', '', 'W', '', 'F', '', ''].map((dl, i) => (
+                <div key={i} className="h-[18px] w-3.5 grid place-items-center font-mono text-[10px] text-text-3">{dl}</div>
+              ))}
+            </div>
+            {Array.from({ length: weeks }).map((_, wi) => (
+              <div key={wi} className="flex flex-col gap-1.5">
+                {Array.from({ length: 7 }).map((_, di) => {
+                  const cell = heatmap[wi * 7 + di];
+                  if (!cell) return <div key={di} className="w-[18px] h-[18px]" />;
+                  return (
+                    <div key={di} title={`${cell.date}: ${cell.count} words`}
+                      className="w-[18px] h-[18px] rounded transition-all"
+                      style={{
+                        background: tones[cell.v],
+                        border: cell.v === 4 ? '1px solid hsl(var(--accent) / 0.4)' : 'none',
+                        boxShadow: cell.v === 4 ? '0 0 8px hsl(var(--accent) / 0.3)' : 'none',
+                      }} />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
-      </Card>
+        <div className="flex items-center gap-2 mt-4 pl-7 font-mono text-[10px] text-text-3 tracking-wider">
+          <span>QUIET</span>
+          {tones.map((t, i) => <div key={i} className="w-3.5 h-3.5 rounded-sm" style={{ background: t }} />)}
+          <span>DEEP</span>
+        </div>
+      </div>
+
+      {/* Two col */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-12 mb-14">
+        <div>
+          <SectionTitle small="Pace over time" title="Getting faster" />
+          {wpmSeries.length > 1 ? (
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" style={{ maxWidth: W }}>
+              <defs>
+                <linearGradient id="wpmGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {[0.25, 0.5, 0.75].map(p => (
+                <line key={p} x1={P} x2={W - P} y1={H - P - p * (H - 2 * P)} y2={H - P - p * (H - 2 * P)}
+                  stroke="hsl(var(--foreground) / 0.04)" strokeDasharray="2 4" />
+              ))}
+              <path d={area} fill="url(#wpmGrad)" />
+              <path d={path} fill="none" stroke="hsl(var(--accent))" strokeWidth="1.5"
+                style={{ filter: 'drop-shadow(0 0 6px hsl(var(--accent) / 0.4))' }} />
+              {wpmSeries.map((v, i) => (
+                <circle key={i} cx={x(i)} cy={y(v)} r={i === wpmSeries.length - 1 ? 4 : 1.5}
+                  fill={i === wpmSeries.length - 1 ? 'hsl(var(--accent))' : 'hsl(var(--foreground))'}
+                  opacity={i === wpmSeries.length - 1 ? 1 : 0.6} />
+              ))}
+              <text x={x(wpmSeries.length - 1) - 6} y={y(wpmSeries[wpmSeries.length - 1]) - 12}
+                fontFamily="JetBrains Mono" fontSize="11" fill="hsl(var(--accent))" textAnchor="end">
+                {wpmSeries[wpmSeries.length - 1]} wpm
+              </text>
+              <text x={P} y={H - 6} fontFamily="JetBrains Mono" fontSize="9" fill="hsl(var(--text-3))" letterSpacing="2">EARLIER</text>
+              <text x={W - P} y={H - 6} fontFamily="JetBrains Mono" fontSize="9" fill="hsl(var(--text-3))" letterSpacing="2" textAnchor="end">TODAY</text>
+            </svg>
+          ) : (
+            <div className="h-48 grid place-items-center text-text-2 text-sm border border-dashed border-hairline-2 rounded-2xl">Read a few sessions to see your trend.</div>
+          )}
+        </div>
+
+        <div>
+          <SectionTitle small="This week" title="Words by day" />
+          <div className="flex gap-3.5 items-end h-[200px] py-3">
+            {weekBars.map((d, i) => {
+              const h = (d.v / barMax) * 100;
+              const isPeak = d.v === barMax && d.v > 0;
+              return (
+                <div key={i} className="flex-1 flex flex-col items-center gap-2 h-full">
+                  <div className="flex-1 w-full flex flex-col justify-end">
+                    <div className={`font-mono text-[10px] text-center mb-1.5 ${isPeak ? 'text-accent' : 'text-text-3'}`}>{d.v.toLocaleString()}</div>
+                    <div className="w-full transition-all rounded-t-sm"
+                      style={{
+                        height: `${h}%`,
+                        background: isPeak ? 'linear-gradient(180deg, hsl(var(--accent)), hsl(var(--accent) / 0.3))' : 'hsl(var(--foreground) / 0.08)',
+                        boxShadow: isPeak ? '0 0 12px hsl(var(--accent) / 0.18)' : 'none',
+                      }} />
+                  </div>
+                  <div className={`font-mono text-[11px] tracking-wide ${isPeak ? 'text-text-1' : 'text-text-3'}`}>{d.d}</div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-5 pt-5 border-t border-hairline">
+            <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-text-3 mb-1.5">Total this week</div>
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-display text-3xl text-text-1" style={{ letterSpacing: '-0.02em' }}>{weekTotal.toLocaleString()}</span>
+              <span className="text-[13px] text-text-2 italic font-display">words</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
