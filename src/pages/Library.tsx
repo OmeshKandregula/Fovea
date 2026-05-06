@@ -56,12 +56,15 @@ export default function Library() {
   const onPdfFile = (file: File) => guard('pdf', async () => {
     toast.info('Extracting PDF text…');
     const buf = await file.arrayBuffer();
-    const text = await extractPdfText(buf);
+    const { text, lines } = await extractPdf(buf);
     if (!text.trim()) throw new Error('No selectable text found in PDF.');
     const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
     const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
     if (up.error) throw up.error;
-    const doc = await importDocument(user!.id, { title: file.name.replace(/\.pdf$/i, ''), text, format: 'pdf', storagePath: path });
+    const doc = await importDocument(user!.id, {
+      title: file.name.replace(/\.pdf$/i, ''), text, format: 'pdf', storagePath: path,
+      detect: { kind: 'pdf', lines },
+    });
     navigate(`/read/${doc.id}`);
   });
   const onEpubFile = (file: File) => guard('epub', async () => {
@@ -70,14 +73,20 @@ export default function Library() {
     const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
     const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
     if (up.error) throw up.error;
-    const doc = await importDocument(user!.id, { title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl });
+    const doc = await importDocument(user!.id, {
+      title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl,
+      detect: { kind: 'epub', chapters: ep.chapters },
+    });
     navigate(`/read/${doc.id}`);
   });
   const onUrlImport = () => guard('url', async () => {
     if (!url.trim()) return;
     toast.info('Fetching article…');
     const art = await extractArticle(url.trim());
-    const doc = await importDocument(user!.id, { title: art.title, author: art.author, text: art.text, format: 'article', sourceUrl: art.sourceUrl });
+    const doc = await importDocument(user!.id, {
+      title: art.title, author: art.author, text: art.text, format: 'article', sourceUrl: art.sourceUrl,
+      detect: { kind: 'html', sections: art.sections },
+    });
     setUrl('');
     navigate(`/read/${doc.id}`);
   });
