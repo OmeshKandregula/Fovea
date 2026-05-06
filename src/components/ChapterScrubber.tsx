@@ -1,7 +1,7 @@
 // Audiobook-style scrubber for the current chapter.
 // Shows elapsed / remaining time and lets the user seek anywhere inside the chapter.
 import { useMemo, useRef, useState, useEffect } from 'react';
-import type { Chapter } from '@/lib/chaptersCloud';
+import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
 
 interface Props {
   chapter: Chapter | null;
