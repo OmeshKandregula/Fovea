@@ -169,3 +169,46 @@ function VoiceoverSettings() {
     </Card>
   );
 }
+
+function AmbientSettings() {
+  const settings = useStore(s => s.settings);
+  const set = useStore(s => s.setSettings);
+  const opts: { v: typeof settings.ambient; label: string }[] = [
+    { v: 'off', label: 'Off' },
+    { v: 'brown', label: 'Brown noise' },
+    { v: 'pink', label: 'Pink noise' },
+    { v: 'rain', label: 'Rain' },
+    { v: 'cafe', label: 'Café murmur' },
+  ];
+  return (
+    <Card className="p-6 space-y-5">
+      <h3 className="font-semibold">Ambient sound</h3>
+      <p className="text-xs text-muted-foreground -mt-3">Auto-ducks to 20% when voiceover is on.</p>
+      <Row label="Soundscape">
+        <div className="flex flex-wrap gap-1 justify-end">
+          {opts.map(o => (
+            <Button key={o.v} size="sm" variant={settings.ambient === o.v ? 'default' : 'outline'} onClick={() => set({ ambient: o.v })}>
+              {o.label}
+            </Button>
+          ))}
+        </div>
+      </Row>
+      <div className="space-y-2">
+        <div className="flex justify-between"><Label>Volume</Label><span className="text-sm tabular-nums">{settings.ambientVolume.toFixed(2)}</span></div>
+        <Slider value={[settings.ambientVolume]} min={0} max={1} step={0.05} onValueChange={([v]) => set({ ambientVolume: v })} />
+      </div>
+    </Card>
+  );
+}
+
+function PostSessionSettings() {
+  const settings = useStore(s => s.settings);
+  const set = useStore(s => s.setSettings);
+  return (
+    <Card className="p-6 space-y-5">
+      <h3 className="font-semibold">After each session</h3>
+      <Row label="Show AI summary"><Switch checked={settings.showSummary} onCheckedChange={(v) => set({ showSummary: v })} /></Row>
+      <Row label="Offer comprehension quiz"><Switch checked={settings.showQuiz} onCheckedChange={(v) => set({ showQuiz: v })} /></Row>
+    </Card>
+  );
+}
