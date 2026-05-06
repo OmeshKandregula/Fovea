@@ -267,11 +267,15 @@ export default function Reader() {
     }
     if (currentChapter.id !== lastChapterIdRef.current) {
       const prev = chapters.find(c => c.id === lastChapterIdRef.current);
-      if (prev && player.playing) {
-        const start = chapterStartRef.current;
-        const wordsRead = start ? Math.max(0, wordIndex - start.wordIdx) : prev.wordCount;
+      const start = chapterStartRef.current;
+      const wordsRead = start ? Math.max(0, wordIndex - start.wordIdx) : 0;
+      // Only treat as a real completion if the user actually read most of the previous
+      // chapter while playing. Otherwise this is a manual seek/skip — just update refs.
+      const reallyCompleted =
+        !!prev && player.playing &&
+        wordsRead >= Math.max(50, Math.floor((prev.wordCount || 0) * 0.6));
+      if (reallyCompleted && prev) {
         const secondsTaken = start ? Math.round((Date.now() - start.ts) / 1000) : 0;
-        // mark complete
         chaptersCloud.update(prev.id, { status: 'completed', completedAt: Date.now() }).catch(() => {});
         useChaptersStore.getState().patch(doc!.id, prev.id, { status: 'completed', completedAt: Date.now() });
         if (user) {
@@ -281,7 +285,6 @@ export default function Reader() {
             wordsRead, avgWpm: settings.wpm, completionPercentage: 100,
           }).catch(() => {});
         }
-        // pause and show interstitial
         player.pause();
         setChapterDone({ chapter: prev, wordsRead, secondsTaken });
       }
@@ -307,6 +310,8 @@ export default function Reader() {
     useChaptersStore.getState().patch(doc.id, currentChapter.id, { status: 'skipped' });
     const next = nextQueuedChapter(chapters, currentChapter.id);
     if (next) {
+      lastChapterIdRef.current = next.id;
+      chapterStartRef.current = { ts: Date.now(), wordIdx: next.startPosition };
       player.seek(Math.floor(next.startPosition / settings.chunkSize));
     } else {
       setBookDone(true);
@@ -483,6 +488,9 @@ export default function Reader() {
             const next = nextQueuedChapter(chapters, chapterDone.chapter.id);
             setChapterDone(null);
             if (next) {
+              // Pre-arm refs so the upcoming seek isn't re-detected as a completion.
+              lastChapterIdRef.current = next.id;
+              chapterStartRef.current = { ts: Date.now(), wordIdx: next.startPosition };
               player.seek(Math.floor(next.startPosition / settings.chunkSize));
               player.play();
             } else {
