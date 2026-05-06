@@ -5,6 +5,8 @@ import { Menu, Star, CheckCircle2, SkipForward, Bookmark, X, ListChecks, Clock }
 import { Chapter, chaptersCloud, fmtTime, useChaptersStore } from '@/lib/chaptersCloud';
 import { useStore } from '@/lib/store';
 
+const EMPTY_CHAPTERS: Chapter[] = [];
+
 interface Props {
   documentId: string;
   documentTitle: string;
@@ -19,7 +21,8 @@ interface Props {
 }
 
 export function ChapterDrawer({ documentId, documentTitle, position, totalWords, wpm, onSeek }: Props) {
-  const chapters = useChaptersStore(s => s.byDoc[documentId] ?? []);
+  const chaptersForDoc = useChaptersStore(s => s.byDoc[documentId]);
+  const chapters = chaptersForDoc ?? EMPTY_CHAPTERS;
   const patchLocal = useChaptersStore(s => s.patch);
   const setLocal = useChaptersStore(s => s.set);
   const [open, setOpen] = useState(false);
