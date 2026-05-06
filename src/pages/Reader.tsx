@@ -19,7 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
-import { chaptersCloud, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
+import { chaptersCloud, chapterLabel, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
 
@@ -455,7 +455,7 @@ export default function Reader() {
           <div className="mt-12 text-center space-y-3">
             <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-text-3">Last left off</div>
             <div className="text-text-2 text-sm">
-              {currentChapter ? <>Chapter {currentChapter.chapterNumber} · {currentChapter.title}</> : <>{Math.round(progress)}% through</>}
+              {currentChapter ? <>Chapter {chapterLabel(currentChapter)} · {currentChapter.title}</> : <>{Math.round(progress)}% through</>}
             </div>
             <div className="flex items-center justify-center gap-3 pt-1">
               <Button size="lg" onClick={player.play} className="rounded-full px-8 animate-pulse-glow"
@@ -600,7 +600,19 @@ export default function Reader() {
           chapters={chapters}
           chunkSize={settings.chunkSize}
           currentChapter={currentChapter}
-          onSeekChunk={(chunkIdx) => seekToWord(chunkIdx * settings.chunkSize)}
+          wordIndex={wordIndex}
+          totalWords={doc.wordCount}
+          documentId={doc.id}
+          documentTitle={doc.title}
+          wpm={settings.wpm}
+          onSeekChunk={(chunkIdx, closeAfter) => {
+            seekToWord(chunkIdx * settings.chunkSize);
+            if (closeAfter) {
+              setLyricsOpen(false);
+              if (!player.playing) player.play();
+            }
+          }}
+          onSeekWord={(w) => seekToWord(w)}
           onClose={() => setLyricsOpen(false)}
         />
       )}

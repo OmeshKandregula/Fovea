@@ -1,7 +1,7 @@
 // Audiobook-style scrubber for the current chapter.
 // Shows elapsed / remaining time and lets the user seek anywhere inside the chapter.
 import { useMemo, useRef, useState, useEffect } from 'react';
-import type { Chapter } from '@/lib/chaptersCloud';
+import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
 
 interface Props {
   chapter: Chapter | null;
@@ -62,7 +62,7 @@ export function ChapterScrubber({ chapter, wordIndex, wpm, onSeek }: Props) {
   return (
     <div className="w-full max-w-xl mx-auto select-none">
       <div className="flex items-center justify-between mb-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-text-3">
-        <span className="truncate max-w-[60%]">Ch {chapter.chapterNumber} · {chapter.title}</span>
+        <span className="truncate max-w-[60%]">Ch {chapterLabel(chapter)} · {chapter.title}</span>
         <span className="text-text-2 tabular-nums">
           {fmt(hoverSec ?? data.elapsedSec)} <span className="text-text-3">/ {fmt(data.totalSec)}</span>
         </span>

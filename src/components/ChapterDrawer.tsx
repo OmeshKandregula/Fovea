@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, Star, CheckCircle2, SkipForward, Bookmark, X, ListChecks, Clock } from 'lucide-react';
-import { Chapter, chaptersCloud, fmtTime, useChaptersStore } from '@/lib/chaptersCloud';
+import { Chapter, chaptersCloud, fmtTime, chapterLabel, useChaptersStore } from '@/lib/chaptersCloud';
 import { useStore } from '@/lib/store';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
@@ -98,7 +98,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
         className="text-text-2 hover:text-text-1 transition-colors p-2 rounded-full inline-flex items-center gap-2 cursor-pointer">
         <Menu className="w-4 h-4" />
         <span className="font-mono text-[10px] tracking-[0.25em] uppercase hidden sm:inline">
-          {hasChapters ? (currentChapter ? `Ch ${currentChapter.chapterNumber}` : 'Chapters') : 'Chapters'}
+          {hasChapters ? (currentChapter ? `Ch ${chapterLabel(currentChapter)}` : 'Chapters') : 'Chapters'}
         </span>
       </button>
 
@@ -132,7 +132,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
               </div>
 
               <div className="mt-3 flex items-center gap-2 text-[11px] text-text-2 font-mono">
-                <span>Ch {currentChapter?.chapterNumber ?? 1} of {chapters.length}</span>
+                <span>Ch {currentChapter ? chapterLabel(currentChapter) : '—'} of {chapters.length}</span>
                 <span className="text-text-3">·</span>
                 <span>{overall}% complete</span>
               </div>
@@ -184,8 +184,8 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
 
                         <button onClick={() => handleSelect(c)} className="flex-1 min-w-0 text-left">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] text-text-3 tracking-wider tabular-nums w-6">
-                              {String(c.chapterNumber).padStart(2, '0')}
+                            <span className="font-mono text-[10px] text-text-3 tracking-wider tabular-nums w-8 text-right">
+                              {chapterLabel(c)}
                             </span>
                             <span className={`text-[13px] leading-snug line-clamp-2 ${isCurrent ? 'text-text-1' : 'text-text-2'} ${finished ? 'line-through decoration-foreground/20' : ''}`}>
                               {c.title}
@@ -228,8 +228,8 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
               style={{ background: 'hsl(var(--surface) / 0.95)', boxShadow: 'var(--shadow-soft)' }}>
               <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-accent mb-1.5">Confirm jump</div>
               <div className="text-[13px] text-text-1 leading-snug">
-                Jump to <span className="text-accent">Chapter {pendingJump.chapterNumber}</span>?
-                You're {Math.round(chapterProgress(currentChapter!) * 100)}% through Chapter {currentChapter?.chapterNumber}.
+                Jump to <span className="text-accent">Chapter {chapterLabel(pendingJump)}</span>?
+                You're {Math.round(chapterProgress(currentChapter!) * 100)}% through Chapter {currentChapter ? chapterLabel(currentChapter) : ''}.
               </div>
               <div className="flex gap-2 mt-3">
                 <button onClick={() => setPendingJump(null)}

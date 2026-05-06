@@ -1,9 +1,12 @@
 // Spotify-lyrics-style full-text view. Current word glows and auto-scrolls
-// into view. Click any word to seek. Visual sentence/paragraph break markers.
-// Toggle between "Current chapter" and "Whole text" scope.
+// into view. Click any word to seek + return to RSVP. Visual sentence /
+// paragraph break markers. Toggle between "Current chapter" and "Whole text".
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Token } from '@/lib/rsvp';
-import type { Chapter } from '@/lib/chaptersCloud';
+import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
+import { ChapterScrubber } from './ChapterScrubber';
+import { ChapterDrawer } from './ChapterDrawer';
+import { ArrowLeft } from 'lucide-react';
 
 interface Props {
   tokens: Token[];                  // chunked tokens (one per RSVP step)
@@ -12,13 +15,27 @@ interface Props {
   chunkSize: number;
   /** chapter the user is currently in (for default scope) */
   currentChapter: Chapter | null;
-  onSeekChunk: (chunkIdx: number) => void;
+  /** absolute word index for the scrubber (chunk index * chunkSize) */
+  wordIndex: number;
+  /** total words in document (for the chapter drawer) */
+  totalWords: number;
+  documentId: string;
+  documentTitle: string;
+  wpm: number;
+  /** Seek by chunk index. If `closeAfter` is true, lyrics view should close. */
+  onSeekChunk: (chunkIdx: number, closeAfter?: boolean) => void;
+  /** Seek by absolute word index (used by scrubber + drawer). */
+  onSeekWord: (wordIdx: number) => void;
   onClose: () => void;
 }
 
 const SENTENCE_END = /[.!?]["')\]]?$/;
 
-export function LyricsView({ tokens, currentIndex, chapters, chunkSize, currentChapter, onSeekChunk, onClose }: Props) {
+export function LyricsView({
+  tokens, currentIndex, chapters, chunkSize, currentChapter,
+  wordIndex, totalWords, documentId, documentTitle, wpm,
+  onSeekChunk, onSeekWord, onClose,
+}: Props) {
   const [scope, setScope] = useState<'chapter' | 'whole'>(currentChapter ? 'chapter' : 'whole');
   const activeRef = useRef<HTMLSpanElement>(null);
 
@@ -49,43 +66,59 @@ export function LyricsView({ tokens, currentIndex, chapters, chunkSize, currentC
   return (
     <div className="fixed inset-0 z-50 bg-background animate-fade-up">
       {/* Top bar */}
-      <div className="fixed top-0 left-0 right-0 z-10 px-6 pt-6 pb-4 flex items-center justify-between safe-top backdrop-blur-md"
-        style={{ background: 'hsl(var(--background) / 0.7)' }}>
-        <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-text-3">
-          Lyrics · click a word to jump
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Scope toggle */}
-          <div className="inline-flex rounded-full border border-hairline overflow-hidden text-[11px] font-mono tracking-wider">
-            <button
-              onClick={() => setScope('chapter')}
-              disabled={!currentChapter}
-              className={`px-3 py-1.5 transition-colors ${scope === 'chapter' ? 'text-background' : 'text-text-2 hover:text-text-1 disabled:opacity-40'}`}
-              style={scope === 'chapter' ? { background: 'hsl(var(--text-1))' } : undefined}>
-              Chapter
-            </button>
-            <button
-              onClick={() => setScope('whole')}
-              className={`px-3 py-1.5 transition-colors ${scope === 'whole' ? 'text-background' : 'text-text-2 hover:text-text-1'}`}
-              style={scope === 'whole' ? { background: 'hsl(var(--text-1))' } : undefined}>
-              Whole text
-            </button>
-          </div>
+      <div className="fixed top-0 left-0 right-0 z-10 px-6 pt-4 pb-3 safe-top backdrop-blur-md flex flex-col gap-3"
+        style={{ background: 'hsl(var(--background) / 0.8)' }}>
+        <div className="flex items-center justify-between gap-3">
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-full border border-hairline text-text-2 hover:text-text-1 text-[11px] tracking-wide">
-            Close
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-hairline text-text-2 hover:text-text-1 text-[11px] tracking-wide">
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to RSVP
           </button>
+          <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-text-3 hidden sm:block">
+            Click a word to jump
+          </div>
+          <div className="flex items-center gap-2">
+            {/* Chapters drawer */}
+            <ChapterDrawer
+              documentId={documentId}
+              documentTitle={documentTitle}
+              position={wordIndex}
+              totalWords={totalWords}
+              wpm={wpm}
+              onSeek={(w) => { onSeekWord(w); }}
+            />
+            {/* Scope toggle */}
+            <div className="inline-flex rounded-full border border-hairline overflow-hidden text-[11px] font-mono tracking-wider">
+              <button
+                onClick={() => setScope('chapter')}
+                disabled={!currentChapter}
+                className={`px-3 py-1.5 transition-colors ${scope === 'chapter' ? 'text-background' : 'text-text-2 hover:text-text-1 disabled:opacity-40'}`}
+                style={scope === 'chapter' ? { background: 'hsl(var(--text-1))' } : undefined}>
+                Chapter
+              </button>
+              <button
+                onClick={() => setScope('whole')}
+                className={`px-3 py-1.5 transition-colors ${scope === 'whole' ? 'text-background' : 'text-text-2 hover:text-text-1'}`}
+                style={scope === 'whole' ? { background: 'hsl(var(--text-1))' } : undefined}>
+                Whole text
+              </button>
+            </div>
+          </div>
         </div>
+        {/* Inline chapter scrubber so users can navigate without leaving lyrics */}
+        {currentChapter && (
+          <ChapterScrubber chapter={currentChapter} wordIndex={wordIndex} wpm={wpm} onSeek={onSeekWord} />
+        )}
       </div>
 
       {/* Fade masks */}
-      <div className="pointer-events-none fixed top-16 left-0 right-0 h-24 z-[1]"
+      <div className="pointer-events-none fixed top-32 left-0 right-0 h-20 z-[1]"
         style={{ background: 'linear-gradient(180deg, hsl(var(--background)) 0%, transparent 100%)' }} />
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-32 z-[1]"
         style={{ background: 'linear-gradient(0deg, hsl(var(--background)) 0%, transparent 100%)' }} />
 
-      <div className="h-full overflow-y-auto px-6 pt-32 pb-32">
+      <div className="h-full overflow-y-auto px-6 pt-44 pb-32">
         <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;
@@ -98,14 +131,19 @@ export function LyricsView({ tokens, currentIndex, chapters, chunkSize, currentC
               <span key={absIdx}>
                 {chapter && absIdx !== range.from && (
                   <span className="block mt-10 mb-6 font-mono text-[10px] tracking-[0.3em] uppercase text-accent border-t border-hairline pt-5">
-                    Ch {chapter.chapterNumber} · {chapter.title}
+                    Ch {chapterLabel(chapter)} · {chapter.title}
                   </span>
                 )}
                 <span
                   ref={isActive ? activeRef : undefined}
-                  onClick={() => onSeekChunk(absIdx)}
+                  onPointerDown={(e) => { e.stopPropagation(); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // Seek to this word AND return to RSVP so the user can keep reading.
+                    onSeekChunk(absIdx, true);
+                  }}
                   className={[
-                    'cursor-pointer transition-colors duration-200 hover:text-text-1 rounded px-0.5',
+                    'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
                     isActive ? 'font-medium' : isPast ? 'text-text-2' : 'text-text-3',
                   ].join(' ')}
                   style={isActive ? {
