@@ -58,8 +58,24 @@ function findBestTitle(units: Unit[], seq: string[], expectedToken: number): num
 
 function isPrimaryTitle(title: string): boolean {
   const t = norm(title);
+  if (/\bsee page\b/.test(t)) return false;
   return /^(chapter|book)\s+(\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/.test(t) ||
     /^(introduction|prologue|preface|epilogue|conclusion|acknowledgments|acknowledgements)$/.test(t);
+}
+
+function chapterNumber(title: string): number | null {
+  const words: Record<string, number> = {
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+    eighteen: 18, nineteen: 19, twenty: 20,
+  };
+  const match = norm(title).match(/^(chapter|book)\s+(\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/);
+  if (!match) return null;
+  const raw = match[2];
+  if (/^\d+$/.test(raw)) return Number(raw);
+  if (words[raw]) return words[raw];
+  const roman: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xvi: 16, xvii: 17, xviii: 18, xix: 19, xx: 20 };
+  return roman[raw] ?? null;
 }
 
 function isStructuralNoise(title: string): boolean {
@@ -109,7 +125,25 @@ export function reanchorChapters<T extends ChapterLike>(detected: T[], finalText
   }
 
   const primaryCount = deduped.filter(c => isPrimaryTitle(c.title)).length;
-  const filtered = primaryCount >= 2
+  const numbered = deduped.map((c, i) => ({ c, i, num: chapterNumber(c.title) })).filter(x => x.num != null) as Array<{ c: T; i: number; num: number }>;
+  let mainRun = new Set<number>();
+  for (let s = 0; s < numbered.length; s++) {
+    if (numbered[s].num !== 1) continue;
+    const run: number[] = [];
+    let next = 1;
+    for (let j = s; j < numbered.length; j++) {
+      if (numbered[j].num === next) {
+        run.push(numbered[j].i);
+        next++;
+      }
+    }
+    if (run.length > mainRun.size) mainRun = new Set(run);
+  }
+  const runStart = mainRun.size ? Math.min(...[...mainRun].map(i => deduped[i].startPosition)) : Infinity;
+  const runEnd = mainRun.size ? Math.max(...[...mainRun].map(i => deduped[i].startPosition)) : -1;
+  const filtered = mainRun.size >= 3
+    ? deduped.filter((c, i) => i === 0 || mainRun.has(i) || (chapterNumber(c.title) == null && isPrimaryTitle(c.title) && (c.startPosition < runStart || c.startPosition > runEnd)))
+    : primaryCount >= 2
     ? deduped.filter((c, i) => i === 0 || isPrimaryTitle(c.title))
     : deduped.filter((c, i) => i === 0 || !isStructuralNoise(c.title));
 
