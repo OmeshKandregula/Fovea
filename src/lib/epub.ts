@@ -57,8 +57,7 @@ export async function extractEpub(file: File): Promise<EpubResult> {
       chapters.push({ title: chapterTitle, wordOffset: runningWords });
       parts.push(`${chapterTitle}\n\n${text}`);
       runningWords += wc;
-      // @ts-expect-error
-      section.unload?.();
+      (section as any).unload?.();
     } catch { /* skip section */ }
   }
 
