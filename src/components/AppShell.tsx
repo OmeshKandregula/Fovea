@@ -13,6 +13,11 @@ const items = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const documents = useStore(s => s.documents);
+  const resume = [...documents]
+    .filter(d => (d.position ?? 0) > 0 && d.position < d.wordCount)
+    .sort((a, b) => (b.lastReadAt ?? b.createdAt) - (a.lastReadAt ?? a.createdAt))[0];
 
   // Force dark — design is dark-only editorial
   useEffect(() => {
