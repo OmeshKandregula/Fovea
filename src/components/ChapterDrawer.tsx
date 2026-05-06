@@ -155,8 +155,13 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
             </header>
 
             {/* List */}
-            <div className="overflow-y-auto" style={{ maxHeight: 'calc(60vh - 120px)' }}>
-              <ul className="md:max-h-none">
+            <div className="flex-1 overflow-y-auto md:max-h-none" style={{ maxHeight: 'calc(75vh - 140px)' }}>
+              {chapters.length === 0 ? (
+                <div className="px-5 py-12 text-center text-text-3 text-sm">
+                  No chapters detected for this document.
+                </div>
+              ) : (
+              <ul>
                 {chapters.map(c => {
                   const isCurrent = currentChapter?.id === c.id;
                   const prog = chapterProgress(c);
