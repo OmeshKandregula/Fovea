@@ -78,7 +78,8 @@ export default function Library() {
       const { text, lines } = await extractPdf(buf);
       if (!text.trim()) throw new Error('No selectable text found in PDF.');
       updatePending(pid, { stage: 'uploading', progress: 30, message: 'Uploading to your library…' });
-      const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);
+      const path = `${user!.id}/${crypto.randomUUID()}-${safeName}`;
       const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
       if (up.error) throw up.error;
       const doc = await importDocument(user!.id, {
