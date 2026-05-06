@@ -27,7 +27,9 @@ Preserve:
 
 Return only the cleaned text. No explanation. No preamble.`;
 
-const CHUNK_WORDS = 2000;
+const CHUNK_WORDS = 4000;
+const MAX_CHUNKS = 12; // hard cap to stay under 150s edge timeout
+const CONCURRENCY = 4;
 
 function chunk(text: string): string[] {
   const words = text.split(/(\s+)/); // keep whitespace
