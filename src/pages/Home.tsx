@@ -1,15 +1,40 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '@/lib/store';
+import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ArrowRight, Plus, Flame, Zap, Clock } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { ArrowRight, Plus, Flame, Zap, Clock, Link as LinkIcon, Loader2 } from 'lucide-react';
 import { estimateMinutes } from '@/lib/rsvp';
+import { extractArticle } from '@/lib/article';
+import { importDocument } from '@/lib/import';
+import { toast } from 'sonner';
 
 export default function Home() {
   const documents = useStore(s => s.documents);
   const sessions = useStore(s => s.sessions);
   const streak = useStore(s => s.streak);
   const wpm = useStore(s => s.settings.wpm);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const importUrl = async () => {
+    if (!user || !url.trim()) return;
+    setBusy(true);
+    try {
+      toast.info('Fetching article…');
+      const art = await extractArticle(url.trim());
+      const doc = await importDocument(user.id, {
+        title: art.title, author: art.author, text: art.text,
+        format: 'article', sourceUrl: art.sourceUrl,
+      });
+      setUrl('');
+      navigate(`/read/${doc.id}`);
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
 
   const resume = [...documents].sort((a, b) => (b.lastReadAt ?? b.createdAt) - (a.lastReadAt ?? a.createdAt))[0];
   const todayWords = streak.history[new Date().toISOString().slice(0, 10)] ?? 0;
@@ -21,6 +46,21 @@ export default function Home() {
         <p className="text-sm text-muted-foreground">Welcome back</p>
         <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">Let's read something good.</h1>
       </section>
+
+      <Card className="p-3 flex items-center gap-2">
+        <LinkIcon className="w-4 h-4 text-muted-foreground ml-2" />
+        <Input
+          placeholder="Paste any article URL — Substack, Medium, news…"
+          value={url}
+          onChange={e => setUrl(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && importUrl()}
+          disabled={busy}
+          className="border-0 focus-visible:ring-0"
+        />
+        <Button onClick={importUrl} disabled={!url.trim() || busy}>
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Read'}
+        </Button>
+      </Card>
 
       {resume ? (
         <Card className="p-8 bg-gradient-primary text-primary-foreground border-0 shadow-elevated overflow-hidden relative">
