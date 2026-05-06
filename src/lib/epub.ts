@@ -50,7 +50,8 @@ export async function extractEpub(file: File): Promise<EpubResult> {
       if (!section) continue;
       // Try multiple load strategies — epubjs API varies between EPUB versions
       try {
-        html = await section.load(book.load.bind(book));
+        const loaded = await section.load(book.load.bind(book));
+        html = typeof loaded === 'string' ? loaded : (loaded as any)?.outerHTML ?? '';
       } catch {
         try {
           const url = section.url || item.href;
