@@ -34,6 +34,15 @@ export function fromOffsets(items: { title: string; wordOffset: number; level?: 
   return { method, chapters, confidence: 1 };
 }
 
+export function isPoorChapterSplit(chapters: DetectedChapter[], totalWords: number): boolean {
+  if (chapters.length <= 1) return true;
+  const normalizedTitles = chapters.map(c => c.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
+  const uniqueTitles = new Set(normalizedTitles);
+  const spans = chapters.map((c, i) => (i + 1 < chapters.length ? chapters[i + 1].startPosition : totalWords) - c.startPosition);
+  const largest = Math.max(...spans);
+  return (chapters.length <= 2 && largest > totalWords * 0.85) || (uniqueTitles.size <= 1 && chapters.length > 1);
+}
+
 /** Detect chapters from PDF lines using typography + textual heuristics. */
 export function detectPdfChapters(lines: PdfLine[], totalText: string): DetectionResult {
   if (lines.length === 0) {
