@@ -529,6 +529,18 @@ export default function Reader() {
         />
       )}
 
+      {/* Lyrics (full-text) view */}
+      {lyricsOpen && (
+        <LyricsView
+          tokens={tokens}
+          currentIndex={player.index}
+          chapters={chapters}
+          chunkSize={settings.chunkSize}
+          onSeekChunk={(chunkIdx) => seekToWord(chunkIdx * settings.chunkSize)}
+          onClose={() => setLyricsOpen(false)}
+        />
+      )}
+
       {/* Book complete celebration */}
       {bookDone && (
         <BookCompleteScreen
