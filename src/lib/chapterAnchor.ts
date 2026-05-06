@@ -118,7 +118,7 @@ export function reanchorChapters<T extends ChapterLike>(detected: T[], finalText
   for (const c of anchored) {
     const prev = deduped[deduped.length - 1];
     if (prev && Math.abs(prev.startPosition - c.startPosition) <= 12) {
-      deduped[deduped.length - 1] = { ...betterDuplicate(prev, c), startPosition: Math.min(prev.startPosition, c.startPosition) };
+      deduped[deduped.length - 1] = betterDuplicate(prev, c);
     } else {
       deduped.push(c);
     }
