@@ -7,6 +7,16 @@ import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { Mail } from 'lucide-react';
+
+const GoogleIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"/>
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.06-3.72 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/>
+    <path fill="#FBBC05" d="M5.84 14.11A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.11V7.05H2.18A11 11 0 0 0 1 12c0 1.78.43 3.46 1.18 4.95l3.66-2.84Z"/>
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.05l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z"/>
+  </svg>
+);
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -85,7 +95,8 @@ export default function Auth() {
           </p>
 
           <div className="mt-10 space-y-4">
-            <Button variant="outline" className="w-full rounded-full border-hairline-2 h-11 text-text-1 hover:bg-surface" onClick={handleGoogle}>
+            <Button variant="outline" className="w-full rounded-full border-hairline-2 h-11 text-text-1 hover:bg-surface gap-2" onClick={handleGoogle}>
+              <GoogleIcon />
               Continue with Google
             </Button>
             <div className="flex items-center gap-3">
@@ -95,20 +106,24 @@ export default function Auth() {
             </div>
             <Tabs defaultValue="signin">
               <TabsList className="grid grid-cols-2 w-full bg-surface">
-                <TabsTrigger value="signin">Sign in</TabsTrigger>
-                <TabsTrigger value="signup">Sign up</TabsTrigger>
+                <TabsTrigger value="signin" className="gap-2"><Mail className="h-3.5 w-3.5" />Sign in</TabsTrigger>
+                <TabsTrigger value="signup" className="gap-2"><Mail className="h-3.5 w-3.5" />Sign up</TabsTrigger>
               </TabsList>
               <TabsContent value="signin" className="space-y-3 pt-4">
                 <Field label="Email" value={email} onChange={setEmail} type="email" />
                 <Field label="Password" value={password} onChange={setPassword} type="password" />
-                <Button className="w-full rounded-full h-11" onClick={handleSignIn} disabled={loading}
-                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>Sign in</Button>
+                <Button className="w-full rounded-full h-11 gap-2" onClick={handleSignIn} disabled={loading}
+                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+                  <Mail className="h-4 w-4" /> Sign in with email
+                </Button>
               </TabsContent>
               <TabsContent value="signup" className="space-y-3 pt-4">
                 <Field label="Email" value={email} onChange={setEmail} type="email" />
                 <Field label="Password" value={password} onChange={setPassword} type="password" />
-                <Button className="w-full rounded-full h-11" onClick={handleSignUp} disabled={loading}
-                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>Create account</Button>
+                <Button className="w-full rounded-full h-11 gap-2" onClick={handleSignUp} disabled={loading}
+                  style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+                  <Mail className="h-4 w-4" /> Create account
+                </Button>
               </TabsContent>
             </Tabs>
           </div>
