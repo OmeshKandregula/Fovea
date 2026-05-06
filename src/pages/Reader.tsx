@@ -19,6 +19,8 @@ import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
 import { chaptersCloud, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
 
+const EMPTY_CHAPTERS: Chapter[] = [];
+
 export default function Reader() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -36,7 +38,8 @@ export default function Reader() {
   const startIndexRef = useRef(doc?.position ?? 0);
 
   // Load chapters into local cache when reader opens
-  const chapters = useChaptersStore(s => (id ? s.byDoc[id] ?? [] : []));
+  const chaptersForDoc = useChaptersStore(s => (id ? s.byDoc[id] : undefined));
+  const chapters = chaptersForDoc ?? EMPTY_CHAPTERS;
   const setChapters = useChaptersStore(s => s.set);
   useEffect(() => {
     if (!id || chapters.length > 0) return;
