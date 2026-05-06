@@ -45,31 +45,40 @@ export async function extractEpub(file: File): Promise<EpubResult> {
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     let html = '';
+    let docFromLoad: Document | null = null;
     try {
       const section: any = book.spine.get(item.href ?? item.idref ?? item.index ?? i);
       if (!section) continue;
       // Try multiple load strategies — epubjs API varies between EPUB versions
       try {
-        html = await section.load(book.load.bind(book));
+        const loaded = await section.load(book.load.bind(book));
+        // .load() may return: a string, an HTMLElement, or a Document
+        if (typeof loaded === 'string') {
+          html = loaded;
+        } else if (loaded instanceof Document) {
+          docFromLoad = loaded;
+        } else if (loaded && typeof (loaded as any).outerHTML === 'string') {
+          html = (loaded as HTMLElement).outerHTML;
+        } else if (loaded && typeof (loaded as any).innerHTML === 'string') {
+          html = (loaded as HTMLElement).innerHTML;
+        }
       } catch {
-        try {
-          const url = section.url || item.href;
-          if (url) {
-            html = await (book as any).archive.getText(url);
-          }
-        } catch { /* try render */ }
+        /* fallthrough to archive */
       }
-      if (!html && (book as any).archive?.getText) {
-        try { html = await (book as any).archive.getText(item.href); } catch { /* ignore */ }
+      if (!html && !docFromLoad && (book as any).archive?.getText) {
+        try {
+          const url = (item as any).href || (item as any).url;
+          if (url) html = await (book as any).archive.getText(url);
+        } catch { /* ignore */ }
       }
       (section as any)?.unload?.();
     } catch (e) {
       console.warn('[epub] section load failed', i, e);
       continue;
     }
-    if (!html) continue;
+    if (!html && !docFromLoad) continue;
     try {
-      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const doc = docFromLoad ?? new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('sup, .footnote, .footnotes, nav, script, style').forEach(el => el.remove());
       const titleEl = doc.querySelector('h1, h2, title');
       const title = titleEl?.textContent?.trim() || `Chapter ${sections.length + 1}`;
