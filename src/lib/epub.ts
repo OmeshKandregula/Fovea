@@ -31,60 +31,69 @@ export async function extractEpub(file: File): Promise<EpubResult> {
     }
   } catch { /* no cover */ }
 
-  // Walk spine items in order
+  // Walk spine items in order. Use Section.render() first: epubjs .load()
+  // returns an Element, and coercing that Element is exactly how
+  // "[object HTMLHtmlElement]" ended up in imported books.
   const parts: string[] = [];
   const chapters: EpubResult['chapters'] = [];
   let runningWords = 0;
-  const items: any[] = (spine as any).items ?? (spine as any).spineItems ?? [];
+  const items: any[] = (spine as any).spineItems ?? (spine as any).items ?? [];
   console.log('[epub] spine items:', items.length);
 
-  // First pass: keep all sections (don't filter tiny ones if it would leave us empty)
-  type Section = { title: string; text: string; words: number };
+  type Section = { title: string; text: string; words: number; totalWords: number };
   const sections: Section[] = [];
 
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
+    const section: any = (spine as any).spineItems?.[i] ?? book.spine.get(i);
+    if (!section) continue;
+
     let html = '';
     let docFromLoad: Document | null = null;
+    const request = (book as any).load?.bind(book);
     try {
-      const section: any = book.spine.get(item.href ?? item.idref ?? item.index ?? i);
-      if (!section) continue;
-      // Try multiple load strategies — epubjs API varies between EPUB versions
       try {
-        const loaded = await section.load(book.load.bind(book));
-        // .load() may return: a string, an HTMLElement, or a Document
-        if (typeof loaded === 'string') {
-          html = loaded;
-        } else if (loaded instanceof Document) {
-          docFromLoad = loaded;
-        } else if (loaded && typeof (loaded as any).outerHTML === 'string') {
-          html = (loaded as HTMLElement).outerHTML;
-        } else if (loaded && typeof (loaded as any).innerHTML === 'string') {
-          html = (loaded as HTMLElement).innerHTML;
-        }
+        const rendered = await section.render(request);
+        if (typeof rendered === 'string' && !isObjectString(rendered)) html = rendered;
       } catch {
-        /* fallthrough to archive */
+        /* fall through to load/archive */
       }
-      if (!html && !docFromLoad && (book as any).archive?.getText) {
+
+      if (!html) {
         try {
-          const url = (item as any).href || (item as any).url;
-          if (url) html = await (book as any).archive.getText(url);
-        } catch { /* ignore */ }
+          const loaded = await section.load(request);
+          const normalized = normalizeLoadedSection(loaded);
+          html = normalized.html;
+          docFromLoad = normalized.doc;
+        } catch {
+          /* fall through to archive */
+        }
       }
-      (section as any)?.unload?.();
+
+      if (!html && !docFromLoad && (book as any).archive?.getText) {
+        const candidates = [section.url, section.href && `/${section.href}`, section.href]
+          .filter(Boolean) as string[];
+        for (const url of candidates) {
+          try {
+            const raw = await (book as any).archive.getText(url);
+            if (typeof raw === 'string' && raw.trim() && !isObjectString(raw)) { html = raw; break; }
+          } catch { /* try next */ }
+        }
+      }
     } catch (e) {
       console.warn('[epub] section load failed', i, e);
-      continue;
+    } finally {
+      (section as any)?.unload?.();
     }
+
     if (!html && !docFromLoad) continue;
     try {
-      const doc = docFromLoad ?? new DOMParser().parseFromString(html, 'text/html');
-      doc.querySelectorAll('sup, .footnote, .footnotes, nav, script, style').forEach(el => el.remove());
-      const titleEl = doc.querySelector('h1, h2, title');
-      const title = titleEl?.textContent?.trim() || `Chapter ${sections.length + 1}`;
-      const text = (doc.body?.textContent || doc.documentElement?.textContent || '').replace(/\s+/g, ' ').trim();
-      const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
-      if (words > 0) sections.push({ title, text, words });
+      const doc = docFromLoad ?? parseHtmlDocument(html);
+      const title = sectionTitle(doc, sections.length + 1);
+      const text = textFromDocument(doc);
+      if (!text || isObjectString(text)) continue;
+      const words = countWords(text);
+      const totalWords = countWords(`${title}\n\n${text}`);
+      if (words > 0) sections.push({ title, text, words, totalWords });
     } catch (e) {
       console.warn('[epub] parse failed', i, e);
     }
@@ -99,7 +108,7 @@ export async function extractEpub(file: File): Promise<EpubResult> {
     if (!keepAll && s.words < 50) continue;
     chapters.push({ title: s.title, wordOffset: runningWords });
     parts.push(`${s.title}\n\n${s.text}`);
-    runningWords += s.words;
+    runningWords += s.totalWords;
   }
 
   if (runningWords === 0) {
