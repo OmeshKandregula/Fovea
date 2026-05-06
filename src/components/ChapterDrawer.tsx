@@ -184,8 +184,8 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
 
                         <button onClick={() => handleSelect(c)} className="flex-1 min-w-0 text-left">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] text-text-3 tracking-wider tabular-nums w-6">
-                              {String(c.chapterNumber).padStart(2, '0')}
+                            <span className="font-mono text-[10px] text-text-3 tracking-wider tabular-nums w-8 text-right">
+                              {chapterLabel(c)}
                             </span>
                             <span className={`text-[13px] leading-snug line-clamp-2 ${isCurrent ? 'text-text-1' : 'text-text-2'} ${finished ? 'line-through decoration-foreground/20' : ''}`}>
                               {c.title}
