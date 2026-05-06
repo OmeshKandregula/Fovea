@@ -335,3 +335,83 @@ function FileBtn({ label, accept, onFile, busy }: { label: string; accept: strin
     </label>
   );
 }
+
+function PendingBookTile({ p }: { p: PendingImport }) {
+  const failed = p.stage === 'failed';
+  const r = 16, c = 2 * Math.PI * r;
+  return (
+    <div className="relative">
+      {/* Skeleton "book" cover */}
+      <div className="relative w-[220px] h-[330px] rounded-md overflow-hidden border border-hairline"
+        style={{ background: 'linear-gradient(135deg, hsl(var(--surface)) 0%, hsl(var(--surface-2)) 100%)' }}>
+        {/* shimmer */}
+        {!failed && (
+          <div className="absolute inset-0 opacity-60"
+            style={{
+              background: 'linear-gradient(110deg, transparent 30%, hsl(var(--foreground) / 0.06) 50%, transparent 70%)',
+              backgroundSize: '200% 100%',
+              animation: 'shimmer 1.6s ease-in-out infinite',
+            }} />
+        )}
+        <div className="absolute inset-0 flex flex-col justify-end p-5 gap-2">
+          <BookOpen className="w-6 h-6 text-text-3 mb-2" />
+          <div className="font-display text-[15px] font-medium text-text-1 line-clamp-2" style={{ letterSpacing: '-0.01em' }}>
+            {p.title || 'Untitled'}
+          </div>
+          <div className="font-mono text-[9px] tracking-[0.25em] uppercase" style={{ color: failed ? 'hsl(var(--destructive))' : 'hsl(var(--accent))' }}>
+            {failed ? 'Failed' : stageLabel[p.stage]}
+          </div>
+          {!failed && (
+            <div className="h-[3px] rounded-full bg-foreground/[0.06] overflow-hidden mt-1">
+              <div className="h-full transition-[width] duration-500"
+                style={{ width: `${p.progress}%`, background: 'hsl(var(--accent))', boxShadow: '0 0 8px hsl(var(--accent) / 0.5)' }} />
+            </div>
+          )}
+        </div>
+      </div>
+      {/* Progress ring badge */}
+      <div className="absolute -top-2.5 -right-2.5 w-11 h-11 rounded-full grid place-items-center bg-background border border-hairline-2">
+        <svg width="40" height="40" viewBox="0 0 40 40" style={{ transform: 'rotate(-90deg)' }}>
+          <circle cx="20" cy="20" r={r} fill="none" stroke="hsl(var(--foreground) / 0.06)" strokeWidth="2" />
+          <circle cx="20" cy="20" r={r} fill="none" stroke="hsl(var(--accent))" strokeWidth="2"
+            strokeDasharray={c} strokeDashoffset={c * (1 - p.progress / 100)} strokeLinecap="round"
+            style={{ transition: 'stroke-dashoffset .5s var(--ease)', filter: 'drop-shadow(0 0 4px hsl(var(--accent) / 0.4))' }} />
+        </svg>
+        <div className="absolute font-mono text-[9px] text-text-1 tabular-nums">{Math.round(p.progress)}</div>
+      </div>
+      <div className="mt-3.5 pl-0.5">
+        <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-text-3">{p.message ?? stageLabel[p.stage]}</div>
+      </div>
+    </div>
+  );
+}
+
+function PendingArticleRow({ p }: { p: PendingImport }) {
+  const failed = p.stage === 'failed';
+  return (
+    <div className="grid items-center gap-6 py-5 px-4 relative border-b border-hairline"
+      style={{ gridTemplateColumns: 'auto 1fr auto' }}>
+      <div className="absolute left-0 top-3.5 bottom-3.5 w-0.5 bg-accent shadow-[0_0_8px_hsl(var(--accent)/0.4)]" />
+      <div className="w-8 h-8 rounded-lg bg-surface-2 grid place-items-center">
+        {failed ? <X className="w-4 h-4 text-destructive" /> : <Loader2 className="w-4 h-4 text-accent animate-spin" />}
+      </div>
+      <div className="min-w-0">
+        <div className="eyebrow !tracking-[0.2em] mb-1.5 truncate" style={{ color: failed ? 'hsl(var(--destructive))' : undefined }}>
+          {failed ? 'Failed' : stageLabel[p.stage]}
+        </div>
+        <div className="font-display text-lg font-medium text-text-1 leading-tight truncate" style={{ letterSpacing: '-0.01em' }}>
+          {p.title || 'Importing…'}
+        </div>
+        {!failed && (
+          <div className="mt-2 h-[2px] rounded bg-foreground/[0.06] overflow-hidden max-w-md">
+            <div className="h-full transition-[width] duration-500"
+              style={{ width: `${p.progress}%`, background: 'hsl(var(--accent))' }} />
+          </div>
+        )}
+      </div>
+      <div className="font-mono text-xs text-text-2 text-right whitespace-nowrap tabular-nums">
+        {Math.round(p.progress)}%
+      </div>
+    </div>
+  );
+}
