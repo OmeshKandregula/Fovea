@@ -14,6 +14,7 @@ import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tt
 import { useAmbient } from '@/lib/ambient';
 import { SessionEndCard } from '@/components/SessionEndCard';
 import { supabase } from '@/integrations/supabase/client';
+import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 
 export default function Reader() {
   const { id } = useParams();
