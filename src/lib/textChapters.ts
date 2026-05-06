@@ -6,7 +6,7 @@
 import { tokenize } from './rsvp';
 import type { DetectedChapter, DetectionResult } from './chapters';
 
-const ROMAN = 'M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})';
+const ROMAN = 'M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})';
 const HEADING_RE = new RegExp(
   String.raw`(?:^|(?<=[\s.!?"'\u201D\u2019\)\]\}\u2014\u2013-]))` +
     String.raw`(Chapter|Book|Part|Section)\s+` +
