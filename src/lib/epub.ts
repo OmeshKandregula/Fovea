@@ -9,6 +9,43 @@ export interface EpubResult {
   chapters: { title: string; wordOffset: number }[];
 }
 
+function isObjectString(value: string): boolean {
+  return /^\s*\[object\s+[A-Za-z]+(?:Element|Document)?\]\s*$/i.test(value);
+}
+
+function parseHtmlDocument(html: string): Document {
+  return new DOMParser().parseFromString(html, /<html|<body|<xhtml/i.test(html) ? 'text/html' : 'application/xhtml+xml');
+}
+
+function normalizeLoadedSection(loaded: unknown): { html: string; doc: Document | null } {
+  if (typeof loaded === 'string') return { html: isObjectString(loaded) ? '' : loaded, doc: null };
+  if (loaded && typeof Document !== 'undefined' && loaded instanceof Document) return { html: '', doc: loaded };
+  if (loaded && typeof XMLSerializer !== 'undefined' && (loaded as any).nodeType) {
+    const ownerDoc = (loaded as any).ownerDocument;
+    if (ownerDoc && ownerDoc.documentElement) return { html: '', doc: ownerDoc };
+    try {
+      const html = new XMLSerializer().serializeToString(loaded as Node);
+      return { html: isObjectString(html) ? '' : html, doc: null };
+    } catch { /* ignore */ }
+  }
+  return { html: '', doc: null };
+}
+
+function sectionTitle(doc: Document, fallbackNumber: number): string {
+  const raw = doc.querySelector('h1, h2, h3, title')?.textContent?.replace(/\s+/g, ' ').trim();
+  return raw && !isObjectString(raw) ? raw : `Chapter ${fallbackNumber}`;
+}
+
+function textFromDocument(doc: Document): string {
+  doc.querySelectorAll('sup, .footnote, .footnotes, nav, script, style, svg').forEach(el => el.remove());
+  const body = doc.body ?? doc.documentElement;
+  return (body?.textContent ?? '').replace(/\[object\s+HTMLHtmlElement\]/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
 export async function extractEpub(file: File): Promise<EpubResult> {
   const buf = await file.arrayBuffer();
   const book = ePub(buf as any);
