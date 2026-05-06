@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useStore } from '@/lib/store';
+import { useStore, type Document } from '@/lib/store';
 import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { extractPdfText } from '@/lib/pdf';
@@ -9,13 +9,15 @@ import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Upload, Trash2, FileText, Loader2, Link as LinkIcon, BookOpen } from 'lucide-react';
+import { Plus, Upload, Trash2, FileText, Loader2, Search, Link as LinkIcon } from 'lucide-react';
 import { estimateMinutes } from '@/lib/rsvp';
 import { toast } from 'sonner';
+import { Cover } from '@/components/Cover';
+
+const FILTERS = ['All', 'Books', 'Articles', 'In Progress'] as const;
 
 export default function Library() {
   const documents = useStore(s => s.documents);
@@ -26,6 +28,9 @@ export default function Library() {
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState<typeof FILTERS[number]>('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [q, setQ] = useState('');
   const navigate = useNavigate();
 
   const guard = async <T,>(label: string, fn: () => Promise<T>) => {
@@ -43,58 +48,39 @@ export default function Library() {
       setOpen(false); setTitle(''); setText('');
       navigate(`/read/${doc.id}`);
     });
-
-  const onTxtFile = (file: File) =>
-    guard('txt', async () => {
-      const t = await file.text();
-      const doc = await importDocument(user!.id, {
-        title: file.name.replace(/\.[^.]+$/, ''), text: t,
-      });
-      navigate(`/read/${doc.id}`);
-    });
-
-  const onPdfFile = (file: File) =>
-    guard('pdf', async () => {
-      toast.info('Extracting PDF text…');
-      const buf = await file.arrayBuffer();
-      const text = await extractPdfText(buf);
-      if (!text.trim()) throw new Error('No selectable text found in PDF.');
-      const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
-      const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
-      if (up.error) throw up.error;
-      const doc = await importDocument(user!.id, {
-        title: file.name.replace(/\.pdf$/i, ''),
-        text, format: 'pdf', storagePath: path,
-      });
-      navigate(`/read/${doc.id}`);
-    });
-
-  const onEpubFile = (file: File) =>
-    guard('epub', async () => {
-      toast.info('Parsing EPUB…');
-      const ep = await extractEpub(file);
-      const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
-      const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
-      if (up.error) throw up.error;
-      const doc = await importDocument(user!.id, {
-        title: ep.title, author: ep.author, text: ep.text,
-        format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl,
-      });
-      navigate(`/read/${doc.id}`);
-    });
-
-  const onUrlImport = () =>
-    guard('url', async () => {
-      if (!url.trim()) return;
-      toast.info('Fetching article…');
-      const art = await extractArticle(url.trim());
-      const doc = await importDocument(user!.id, {
-        title: art.title, author: art.author, text: art.text,
-        format: 'article', sourceUrl: art.sourceUrl,
-      });
-      setUrl('');
-      navigate(`/read/${doc.id}`);
-    });
+  const onTxtFile = (file: File) => guard('txt', async () => {
+    const t = await file.text();
+    const doc = await importDocument(user!.id, { title: file.name.replace(/\.[^.]+$/, ''), text: t });
+    navigate(`/read/${doc.id}`);
+  });
+  const onPdfFile = (file: File) => guard('pdf', async () => {
+    toast.info('Extracting PDF text…');
+    const buf = await file.arrayBuffer();
+    const text = await extractPdfText(buf);
+    if (!text.trim()) throw new Error('No selectable text found in PDF.');
+    const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
+    const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
+    if (up.error) throw up.error;
+    const doc = await importDocument(user!.id, { title: file.name.replace(/\.pdf$/i, ''), text, format: 'pdf', storagePath: path });
+    navigate(`/read/${doc.id}`);
+  });
+  const onEpubFile = (file: File) => guard('epub', async () => {
+    toast.info('Parsing EPUB…');
+    const ep = await extractEpub(file);
+    const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
+    const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
+    if (up.error) throw up.error;
+    const doc = await importDocument(user!.id, { title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl });
+    navigate(`/read/${doc.id}`);
+  });
+  const onUrlImport = () => guard('url', async () => {
+    if (!url.trim()) return;
+    toast.info('Fetching article…');
+    const art = await extractArticle(url.trim());
+    const doc = await importDocument(user!.id, { title: art.title, author: art.author, text: art.text, format: 'article', sourceUrl: art.sourceUrl });
+    setUrl('');
+    navigate(`/read/${doc.id}`);
+  });
 
   const handleDelete = async (id: string, storagePath?: string) => {
     await cloud.deleteDocument(id);
@@ -102,68 +88,186 @@ export default function Library() {
     useStore.setState(s => ({ documents: s.documents.filter(d => d.id !== id) }));
   };
 
-  const articles = documents.filter(d => d.format === 'article');
-  const books = documents.filter(d => d.format !== 'article');
+  const filtered = useMemo(() => documents.filter(d => {
+    if (q && !(d.title.toLowerCase().includes(q.toLowerCase()) || (d.author ?? '').toLowerCase().includes(q.toLowerCase()))) return false;
+    if (filter === 'Books') return d.format !== 'article';
+    if (filter === 'Articles') return d.format === 'article';
+    if (filter === 'In Progress') return d.position > 0 && d.position < d.wordCount;
+    return true;
+  }), [documents, filter, q]);
+
+  const articles = filtered.filter(d => d.format === 'article');
+  const books = filtered.filter(d => d.format !== 'article');
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Library</h1>
-        <div className="flex flex-wrap gap-2">
-          <FileBtn label=".txt" busy={busy==='txt'} accept=".txt,text/plain" onFile={onTxtFile} />
-          <FileBtn label="PDF" busy={busy==='pdf'} accept="application/pdf,.pdf" onFile={onPdfFile} />
-          <FileBtn label="EPUB" busy={busy==='epub'} accept=".epub,application/epub+zip" onFile={onEpubFile} />
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild><Button disabled={!!busy}><Plus className="w-4 h-4 mr-1" /> Paste text</Button></DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader><DialogTitle>Add reading</DialogTitle></DialogHeader>
-              <div className="space-y-3">
-                <Input placeholder="Title (optional)" value={title} onChange={e => setTitle(e.target.value)} />
-                <Textarea placeholder="Paste article or chapter text here…" rows={12} value={text} onChange={e => setText(e.target.value)} />
-                <Button className="w-full" onClick={handlePaste} disabled={!text.trim() || busy==='paste'}>
-                  {busy==='paste' ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
-                  Add & start reading
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+    <div className="max-w-[1240px] mx-auto px-6 md:px-14 pt-10 md:pt-14 pb-24">
+      {/* Header */}
+      <div className="flex justify-between items-end mb-9">
+        <div>
+          <div className="eyebrow mb-3">Your shelf</div>
+          <h1 className="font-display text-4xl md:text-[48px] font-normal m-0" style={{ letterSpacing: '-0.025em' }}>
+            <em className="italic font-medium">Library</em>
+          </h1>
+        </div>
+        <div className="flex items-center gap-3.5">
+          <div className="flex items-center rounded-full overflow-hidden h-[38px] transition-all"
+            style={{ background: searchOpen ? 'hsl(var(--surface))' : 'transparent', border: `1px solid ${searchOpen ? 'hsl(var(--foreground) / 0.10)' : 'transparent'}` }}>
+            <button onClick={() => setSearchOpen(o => !o)}
+              className="w-[38px] h-[38px] grid place-items-center text-text-2 hover:text-text-1 transition-colors">
+              <Search className="w-4 h-4" />
+            </button>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a title…"
+              className="bg-transparent border-0 outline-none text-text-1 text-[13px] transition-all"
+              style={{ width: searchOpen ? 200 : 0, paddingRight: searchOpen ? 14 : 0 }} />
+          </div>
         </div>
       </div>
 
-      <Card className="p-4 flex items-center gap-2">
-        <LinkIcon className="w-4 h-4 text-muted-foreground" />
-        <Input
-          placeholder="Paste a Substack, Medium, or article URL…"
-          value={url}
+      {/* Import row */}
+      <div className="flex flex-wrap items-center gap-2 mb-5">
+        <FileBtn label=".txt" busy={busy === 'txt'} accept=".txt,text/plain" onFile={onTxtFile} />
+        <FileBtn label="PDF" busy={busy === 'pdf'} accept="application/pdf,.pdf" onFile={onPdfFile} />
+        <FileBtn label="EPUB" busy={busy === 'epub'} accept=".epub,application/epub+zip" onFile={onEpubFile} />
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button disabled={!!busy} className="rounded-full" style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+              <Plus className="w-4 h-4 mr-1" /> Paste text
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader><DialogTitle className="font-display">Add reading</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <Input placeholder="Title (optional)" value={title} onChange={e => setTitle(e.target.value)} />
+              <Textarea placeholder="Paste article or chapter text here…" rows={12} value={text} onChange={e => setText(e.target.value)} />
+              <Button className="w-full" onClick={handlePaste} disabled={!text.trim() || busy === 'paste'}>
+                {busy === 'paste' && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                Add & start reading
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-surface border border-hairline mb-10">
+        <LinkIcon className="w-4 h-4 text-text-3 ml-1" />
+        <Input placeholder="Paste a Substack, Medium, or article URL…" value={url}
           onChange={e => setUrl(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && onUrlImport()}
-          disabled={busy==='url'}
-          className="border-0 focus-visible:ring-0"
-        />
-        <Button onClick={onUrlImport} disabled={!url.trim() || busy==='url'}>
-          {busy==='url' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Import'}
+          disabled={busy === 'url'}
+          className="border-0 bg-transparent focus-visible:ring-0 text-text-1 placeholder:text-text-3" />
+        <Button onClick={onUrlImport} disabled={!url.trim() || busy === 'url'} className="rounded-full"
+          style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+          {busy === 'url' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Import'}
         </Button>
-      </Card>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-2 mb-10 flex-wrap">
+        {FILTERS.map(f => (
+          <button key={f} onClick={() => setFilter(f)}
+            className="px-3.5 py-2 rounded-full text-xs transition-all border"
+            style={{
+              background: filter === f ? 'hsl(var(--text-1))' : 'transparent',
+              color: filter === f ? 'hsl(var(--background))' : 'hsl(var(--text-2))',
+              borderColor: filter === f ? 'hsl(var(--text-1))' : 'hsl(var(--foreground) / 0.10)',
+            }}>
+            {f}
+          </button>
+        ))}
+      </div>
 
       {documents.length === 0 ? (
-        <Card className="p-12 text-center border-dashed">
-          <FileText className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-          <p className="text-muted-foreground">Your library is empty. Paste a URL, drop a PDF/EPUB, or paste text to start.</p>
-        </Card>
+        <div className="rounded-2xl border border-dashed border-hairline-2 p-12 text-center">
+          <FileText className="w-10 h-10 text-text-3 mx-auto mb-3" />
+          <p className="text-text-2">Your library is empty. Paste a URL, drop a PDF/EPUB, or paste text.</p>
+        </div>
       ) : (
-        <div className="space-y-8">
-          {articles.length > 0 && (
-            <Section title="Quick reads">
-              <Grid>{articles.map(d => <DocCard key={d.id} d={d} wpm={wpm} onDelete={handleDelete} />)}</Grid>
-            </Section>
-          )}
+        <div className="space-y-16">
           {books.length > 0 && (
-            <Section title="Library">
-              <Grid>{books.map(d => <DocCard key={d.id} d={d} wpm={wpm} onDelete={handleDelete} />)}</Grid>
-            </Section>
+            <div>
+              <div className="eyebrow mb-2">{books.length} {books.length === 1 ? 'volume' : 'volumes'}</div>
+              <h3 className="font-display text-2xl font-normal italic mb-6" style={{ letterSpacing: '-0.01em' }}>Books</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-7 gap-y-10 items-end">
+                {books.map((d, i) => (
+                  <div key={d.id} style={{ paddingTop: (i % 4 === 1 || i % 4 === 3) ? 28 : 0 }}>
+                    <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {articles.length > 0 && (
+            <div>
+              <div className="eyebrow mb-2">{articles.length} saved</div>
+              <h3 className="font-display text-2xl font-normal italic mb-2" style={{ letterSpacing: '-0.01em' }}>Articles & Quick Reads</h3>
+              <div className="border-t border-hairline">
+                {articles.map(d => (
+                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} />
+                ))}
+              </div>
+            </div>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
+  const [hov, setHov] = useState(false);
+  const r = 16, c = 2 * Math.PI * r;
+  const progress = doc.position / Math.max(1, doc.wordCount);
+  return (
+    <div className="relative group cursor-pointer" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
+      style={{ transform: hov ? 'perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-6px)' : 'perspective(900px)', transition: 'transform .35s var(--ease)', transformStyle: 'preserve-3d' }}>
+      <div onClick={onOpen} style={{ transform: hov ? 'translateZ(20px)' : 'none', transition: 'transform .35s var(--ease)' }}>
+        <Cover data={doc} w={220} h={330} lift={hov} />
+      </div>
+      {/* Progress ring */}
+      <div className="absolute -top-2.5 -right-2.5 w-11 h-11 rounded-full grid place-items-center bg-background border border-hairline-2">
+        <svg width="40" height="40" viewBox="0 0 40 40" style={{ transform: 'rotate(-90deg)' }}>
+          <circle cx="20" cy="20" r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="2" />
+          <circle cx="20" cy="20" r={r} fill="none" stroke="hsl(var(--accent))" strokeWidth="2"
+            strokeDasharray={c} strokeDashoffset={c * (1 - progress)} strokeLinecap="round"
+            style={{ filter: 'drop-shadow(0 0 4px hsl(var(--accent) / 0.4))' }} />
+        </svg>
+        <div className="absolute font-mono text-[9px] text-text-1">{Math.round(progress * 100)}</div>
+      </div>
+      <div className="mt-3.5 pl-0.5">
+        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{doc.title}</div>
+        {doc.author && <div className="font-display text-xs text-text-3 italic">{doc.author}</div>}
+        <div className="text-[11px] text-text-3 mt-1 font-mono">~{estimateMinutes(doc.wordCount - doc.position, wpm)} min left</div>
+      </div>
+      <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
+        className="opacity-0 group-hover:opacity-100 transition-opacity mt-2 text-[11px] text-text-3 hover:text-destructive flex items-center gap-1">
+        <Trash2 className="w-3 h-3" /> Delete
+      </button>
+    </div>
+  );
+}
+
+function ArticleRow({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
+  const [hov, setHov] = useState(false);
+  const source = doc.sourceUrl ? new URL(doc.sourceUrl).hostname.replace(/^www\./, '') : (doc.author ?? 'Saved');
+  const unread = doc.position === 0;
+  return (
+    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={onOpen}
+      className="grid items-center gap-6 py-5 px-4 cursor-pointer relative border-b border-hairline transition-colors group"
+      style={{ gridTemplateColumns: 'auto 1fr auto auto', background: hov ? 'hsl(var(--surface))' : 'transparent' }}>
+      {unread && <div className="absolute left-0 top-3.5 bottom-3.5 w-0.5 bg-accent shadow-[0_0_8px_hsl(var(--accent)/0.4)]" />}
+      <div className="w-8 h-8 rounded-lg bg-surface-2 grid place-items-center font-display italic text-sm text-text-2">{source.charAt(0).toUpperCase()}</div>
+      <div className="min-w-0">
+        <div className="eyebrow !tracking-[0.2em] mb-1.5 truncate">{source}</div>
+        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{doc.title}</div>
+      </div>
+      <div className="font-mono text-xs text-text-2 text-right whitespace-nowrap">
+        {estimateMinutes(doc.wordCount, wpm)} min<br />
+        <span className="text-text-3 text-[10px] tracking-wider">at {wpm} wpm</span>
+      </div>
+      <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
+        className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-destructive">
+        <Trash2 className="w-4 h-4" />
+      </button>
     </div>
   );
 }
@@ -172,49 +276,9 @@ function FileBtn({ label, accept, onFile, busy }: { label: string; accept: strin
   return (
     <label>
       <input type="file" accept={accept} hidden disabled={busy} onChange={e => e.target.files && onFile(e.target.files[0])} />
-      <Button variant="outline" asChild disabled={busy}>
+      <Button variant="outline" asChild disabled={busy} className="rounded-full border-hairline-2">
         <span>{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}{label}</span>
       </Button>
     </label>
-  );
-}
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (<div><h2 className="text-lg font-semibold mb-3">{title}</h2>{children}</div>);
-}
-function Grid({ children }: { children: React.ReactNode }) {
-  return <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{children}</div>;
-}
-function DocCard({ d, wpm, onDelete }: { d: any; wpm: number; onDelete: (id: string, p?: string) => void }) {
-  return (
-    <Card className="p-5 hover:shadow-elevated transition-shadow group">
-      <Link to={`/read/${d.id}`} className="block">
-        <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
-          <span>{d.wordCount.toLocaleString()} words · ~{estimateMinutes(d.wordCount - d.position, wpm)} min left</span>
-          {d.format && d.format !== 'text' && (
-            <span className="px-1.5 py-0.5 rounded bg-secondary text-[10px] uppercase font-semibold">{d.format}</span>
-          )}
-        </div>
-        <div className="flex gap-3">
-          {d.coverUrl && <img src={d.coverUrl} alt="" className="w-12 h-16 rounded object-cover" />}
-          <div className="flex-1 min-w-0">
-            <div className="font-medium line-clamp-2 min-h-[2.5rem]">{d.title}</div>
-            {d.author && <div className="text-xs text-muted-foreground truncate">{d.author}</div>}
-            {d.sourceUrl && (
-              <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-                <BookOpen className="w-3 h-3" /> Saved from {new URL(d.sourceUrl).hostname.replace(/^www\./, '')}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="mt-3 h-1 bg-secondary rounded-full overflow-hidden">
-          <div className="h-full bg-primary" style={{ width: `${(d.position / Math.max(1, d.wordCount)) * 100}%` }} />
-        </div>
-      </Link>
-      <button
-        onClick={() => onDelete(d.id, d.storagePath)}
-        className="opacity-0 group-hover:opacity-100 transition-opacity mt-3 text-xs text-muted-foreground hover:text-destructive flex items-center gap-1">
-        <Trash2 className="w-3 h-3" /> Delete
-      </button>
-    </Card>
   );
 }
