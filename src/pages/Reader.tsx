@@ -50,6 +50,42 @@ export default function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // One-time repair: re-anchor existing chapters whose positions look broken
+  // (first chapter not at 0, or positions exceed the document length).
+  const reanchorTriedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!doc || !id || chapters.length === 0) return;
+    if (reanchorTriedRef.current === id) return;
+    const totalRawWords = tokenize(doc.text).length;
+    const looksBroken =
+      chapters[0].startPosition !== 0 ||
+      chapters.some(c => c.startPosition > totalRawWords);
+    if (!looksBroken) return;
+    reanchorTriedRef.current = id;
+    import('@/lib/chapterAnchor').then(({ reanchorChapters }) => {
+      const anchored = reanchorChapters(
+        chapters.map(c => ({ title: c.title, startPosition: c.startPosition })),
+        doc.text,
+      );
+      const repaired: Chapter[] = chapters.map((c, i) => {
+        const start = anchored[i]?.startPosition ?? c.startPosition;
+        const end = i + 1 < chapters.length
+          ? (anchored[i + 1]?.startPosition ?? chapters[i + 1].startPosition)
+          : totalRawWords;
+        return { ...c, startPosition: start, endPosition: end, wordCount: Math.max(0, end - start) };
+      });
+      setChapters(id, repaired);
+      // Persist quietly
+      repaired.forEach(c => {
+        chaptersCloud.update(c.id, {
+          startPosition: c.startPosition,
+          endPosition: c.endPosition,
+          wordCount: c.wordCount,
+        }).catch(() => {});
+      });
+    });
+  }, [id, doc, chapters, setChapters]);
+
   const tokens = useMemo(() => {
     if (!doc) return [];
     return chunkTokens(tokenize(doc.text), settings.chunkSize);

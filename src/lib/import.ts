@@ -5,6 +5,7 @@ import { cloud } from './cloud';
 import { useStore, type Document } from './store';
 import { toast } from 'sonner';
 import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, type DetectionResult } from './chapters';
+import { reanchorChapters } from './chapterAnchor';
 import { chaptersCloud, useChaptersStore } from './chaptersCloud';
 import { usePendingImports } from './pendingImports';
 import type { PdfLine } from './pdf';
@@ -104,7 +105,10 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     } else {
       result = splitEqual(finalText);
     }
-    const inserted = await chaptersCloud.insertDetected(userId, doc.id, result.chapters, result.method, totalWords);
+    // Re-anchor chapter offsets against the final cleaned text so positions
+    // stay accurate after whitespace normalization & boilerplate removal.
+    const anchored = reanchorChapters(result.chapters, finalText);
+    const inserted = await chaptersCloud.insertDetected(userId, doc.id, anchored, result.method, totalWords);
     useChaptersStore.getState().set(doc.id, inserted);
     if (result.method === 'pdf_heuristic') {
       toast.success(`We found ${inserted.length} chapters automatically.`);
