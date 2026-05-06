@@ -561,8 +561,7 @@ export default function Reader() {
           <div className="hidden sm:flex items-center gap-3">
             <span className="font-mono text-[11px] text-text-2 tracking-wider">WPM</span>
             <Slider value={[sliderWpm]} min={100} max={1200} step={10}
-              onValueChange={([v]) => setSliderWpm(v)}
-              onValueCommit={([v]) => { setSliderWpm(v); setSettings({ wpm: v }); }}
+              onValueChange={([v]) => { setSliderWpm(v); setSettings({ wpm: v }); }}
               className="w-44" />
             <span className="font-mono text-sm text-text-1 w-11 text-right tabular-nums">{sliderWpm}</span>
           </div>
