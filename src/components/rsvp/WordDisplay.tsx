@@ -10,7 +10,7 @@ interface Props {
 /** Renders a single RSVP word with the ORP letter pinned to a fixed screen position. */
 export function WordDisplay({ token, fontSizeClass, fontFamilyClass }: Props) {
   if (!token) {
-    return <div className={`${fontSizeClass} ${fontFamilyClass} text-muted-foreground`}>—</div>;
+    return <div className={`${fontSizeClass} ${fontFamilyClass} font-display text-text-3`}>—</div>;
   }
   const before = token.word.slice(0, token.orp);
   const focal = token.word[token.orp] ?? '';
@@ -18,13 +18,12 @@ export function WordDisplay({ token, fontSizeClass, fontFamilyClass }: Props) {
 
   return (
     <div className="relative w-full flex items-center justify-center select-none">
-      {/* Center crosshair guides */}
-      <div className="absolute left-1/2 top-0 -translate-x-1/2 w-px h-3 bg-orp/40" />
-      <div className="absolute left-1/2 bottom-0 -translate-x-1/2 w-px h-3 bg-orp/40" />
-      <div className={`${fontSizeClass} ${fontFamilyClass} font-medium tracking-tight tabular-nums flex items-baseline`}>
-        <span className="text-foreground/90 text-right" style={{ width: '6ch' }}>{before}</span>
-        <span className="text-orp">{focal}</span>
-        <span className="text-foreground/90 text-left" style={{ width: '6ch' }}>{after}</span>
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-px h-32 bg-foreground/[0.03]" />
+      <div className={`${fontSizeClass} ${fontFamilyClass} font-display font-medium tabular-nums flex items-baseline whitespace-pre`}
+        style={{ letterSpacing: '-0.03em', lineHeight: 1 }}>
+        <span className="text-foreground text-right" style={{ width: '6ch' }}>{before}</span>
+        <span className="text-orp animate-orp-glow relative">{focal}</span>
+        <span className="text-foreground text-left" style={{ width: '6ch' }}>{after}</span>
       </div>
     </div>
   );
