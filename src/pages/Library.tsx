@@ -278,10 +278,15 @@ export default function Library() {
   );
 }
 
-function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
+function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
   const [hov, setHov] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const r = 16, c = 2 * Math.PI * r;
   const progress = doc.position / Math.max(1, doc.wordCount);
+  const display = cleanBookTitle(doc.title);
+  const startEdit = (e: React.MouseEvent) => { e.stopPropagation(); setDraft(display); setEditing(true); };
+  const save = () => { if (draft.trim() && draft.trim() !== doc.title) onRename(draft.trim()); setEditing(false); };
   return (
     <div className="relative group cursor-pointer" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ transform: hov ? 'perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-6px)' : 'perspective(900px)', transition: 'transform .35s var(--ease)', transformStyle: 'preserve-3d' }}>
@@ -299,7 +304,26 @@ function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; 
         <div className="absolute font-mono text-[9px] text-text-1">{Math.round(progress * 100)}</div>
       </div>
       <div className="mt-3.5 pl-0.5">
-        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
+        {editing ? (
+          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <input
+              autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+              onBlur={save}
+              className="font-display text-[15px] font-medium text-text-1 bg-surface border border-hairline rounded px-1.5 py-0.5 w-full outline-none focus:border-accent"
+              style={{ letterSpacing: '-0.01em' }}
+            />
+            <button onMouseDown={(e) => { e.preventDefault(); save(); }} className="text-text-3 hover:text-accent"><Check className="w-3.5 h-3.5" /></button>
+          </div>
+        ) : (
+          <div className="flex items-start gap-1.5 group/title">
+            <div className="font-display text-[15px] font-medium text-text-1 flex-1 min-w-0" style={{ letterSpacing: '-0.01em' }}>{display}</div>
+            <button onClick={startEdit} title="Edit title"
+              className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-text-1 mt-0.5">
+              <Pencil className="w-3 h-3" />
+            </button>
+          </div>
+        )}
         {doc.author && <div className="font-display text-xs text-text-3 italic">{doc.author}</div>}
         <div className="text-[11px] text-text-3 mt-1 font-mono">~{estimateMinutes(doc.wordCount - doc.position, wpm)} min left</div>
       </div>
