@@ -113,12 +113,15 @@ export default function Reader() {
         chapters.map(c => ({ id: c.id, title: c.title, startPosition: c.startPosition })),
         doc.text,
       );
+      const finalAnchors = isPoorChapterSplit(anchored, totalRawWords) && doc.format === 'epub'
+        ? splitEqual(doc.text).chapters
+        : anchored;
       const byId = new Map(chapters.map(c => [c.id, c]));
-      const repaired: Chapter[] = anchored.map((a, i) => {
+      const repaired: Chapter[] = finalAnchors.map((a, i) => {
         const source = (a.id ? byId.get(a.id) : undefined) ?? chapters[i] ?? chapters[0];
         const start = a.startPosition;
-        const end = i + 1 < anchored.length
-          ? anchored[i + 1].startPosition
+        const end = i + 1 < finalAnchors.length
+          ? finalAnchors[i + 1].startPosition
           : totalRawWords;
         return { ...source, title: a.title, chapterNumber: i + 1, queueOrder: i, startPosition: start, endPosition: end, wordCount: Math.max(0, end - start) };
       });
