@@ -130,6 +130,15 @@ export default function Library() {
     useStore.setState(s => ({ documents: s.documents.filter(d => d.id !== id) }));
   };
 
+  const handleRename = async (id: string, newTitle: string) => {
+    const t = newTitle.trim();
+    if (!t) return;
+    useStore.setState(s => ({ documents: s.documents.map(d => d.id === id ? { ...d, title: t } : d) }));
+    const { error } = await supabase.from('documents').update({ title: t }).eq('id', id);
+    if (error) { toast.error('Could not rename'); return; }
+    toast.success('Title updated');
+  };
+
   const filtered = useMemo(() => documents.filter(d => {
     if (q && !(d.title.toLowerCase().includes(q.toLowerCase()) || (d.author ?? '').toLowerCase().includes(q.toLowerCase()))) return false;
     if (filter === 'Books') return d.format !== 'article';
