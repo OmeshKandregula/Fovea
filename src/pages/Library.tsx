@@ -335,24 +335,43 @@ function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm
   );
 }
 
-function ArticleRow({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void }) {
+function ArticleRow({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
   const [hov, setHov] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const source = doc.sourceUrl ? new URL(doc.sourceUrl).hostname.replace(/^www\./, '') : (doc.author ?? 'Saved');
   const unread = doc.position === 0;
+  const display = cleanBookTitle(doc.title);
+  const startEdit = (e: React.MouseEvent) => { e.stopPropagation(); setDraft(display); setEditing(true); };
+  const save = () => { if (draft.trim() && draft.trim() !== doc.title) onRename(draft.trim()); setEditing(false); };
   return (
-    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={onOpen}
+    <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={editing ? undefined : onOpen}
       className="grid items-center gap-6 py-5 px-4 cursor-pointer relative border-b border-hairline transition-colors group"
-      style={{ gridTemplateColumns: 'auto 1fr auto auto', background: hov ? 'hsl(var(--surface))' : 'transparent' }}>
+      style={{ gridTemplateColumns: 'auto 1fr auto auto auto', background: hov ? 'hsl(var(--surface))' : 'transparent' }}>
       {unread && <div className="absolute left-0 top-3.5 bottom-3.5 w-0.5 bg-accent shadow-[0_0_8px_hsl(var(--accent)/0.4)]" />}
       <div className="w-8 h-8 rounded-lg bg-surface-2 grid place-items-center font-display italic text-sm text-text-2">{source.charAt(0).toUpperCase()}</div>
       <div className="min-w-0">
         <div className="eyebrow !tracking-[0.2em] mb-1.5 truncate">{source}</div>
-        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
+        {editing ? (
+          <input
+            autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+            onBlur={save}
+            className="font-display text-lg font-medium text-text-1 leading-tight bg-surface border border-hairline rounded px-2 py-0.5 w-full outline-none focus:border-accent"
+            style={{ letterSpacing: '-0.01em' }}
+          />
+        ) : (
+          <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{display}</div>
+        )}
       </div>
       <div className="font-mono text-xs text-text-2 text-right whitespace-nowrap">
         {estimateMinutes(doc.wordCount, wpm)} min<br />
         <span className="text-text-3 text-[10px] tracking-wider">at {wpm} wpm</span>
       </div>
+      <button onClick={startEdit} title="Edit title"
+        className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-text-1">
+        <Pencil className="w-4 h-4" />
+      </button>
       <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
         className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-destructive">
         <Trash2 className="w-4 h-4" />
