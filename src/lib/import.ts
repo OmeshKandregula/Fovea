@@ -6,6 +6,7 @@ import { useStore, type Document } from './store';
 import { toast } from 'sonner';
 import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, type DetectionResult } from './chapters';
 import { chaptersCloud, useChaptersStore } from './chaptersCloud';
+import { usePendingImports } from './pendingImports';
 import type { PdfLine } from './pdf';
 
 export interface ImportInput {
@@ -21,21 +22,30 @@ export interface ImportInput {
     | { kind: 'epub'; chapters: { title: string; wordOffset: number }[] }
     | { kind: 'html'; sections: { title: string; level: 2 | 3; wordOffset: number }[] }
     | { kind: 'pdf'; lines: PdfLine[] };
+  /** Pending-import id so we can show a placeholder card while this runs. */
+  pendingId?: string;
 }
 
 export async function importDocument(userId: string, input: ImportInput): Promise<Document> {
+  const pid = input.pendingId;
+  const pend = usePendingImports.getState();
+  const updateP = (patch: Partial<{ stage: any; progress: number; message: string }>) => {
+    if (pid) pend.update(pid, patch as any);
+  };
   const settings = useStore.getState().settings;
   const opts: CleanOptions = {
     stripBibliography: settings.stripBibliography,
     stripFootnotes: settings.stripFootnotes,
   };
 
+  updateP({ stage: 'extracting', progress: 25, message: 'Cleaning text…' });
   const ruled = ruleClean(input.text, opts);
   let finalText = ruled.text;
   let aiRemoved = 0;
 
   if (settings.autoClean && countWords(ruled.text) >= 500) {
     try {
+      updateP({ stage: 'cleaning', progress: 45, message: 'AI cleaning…' });
       toast.info('AI is cleaning your document…');
       const { data, error } = await supabase.functions.invoke('clean-text', {
         body: { text: ruled.text },
@@ -51,6 +61,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     }
   }
 
+  updateP({ stage: 'finalizing', progress: 75, message: 'Saving…' });
   const inserted = await cloud.addDocument(userId, {
     title: input.title,
     author: input.author,
@@ -76,6 +87,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     sourceUrl: (inserted as any).source_url ?? undefined,
   };
   useStore.setState(s => ({ documents: [doc, ...s.documents] }));
+  updateP({ stage: 'detecting', progress: 88, message: 'Detecting chapters…' });
 
   // ---- Chapter detection ----
   try {
@@ -111,5 +123,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     const total = ruled.removedWords + aiRemoved;
     if (total > 0) toast.success(`Cleaned ${total.toLocaleString()} words of boilerplate.`);
   }
+  updateP({ progress: 100 });
+  if (pid) setTimeout(() => usePendingImports.getState().finish(pid), 400);
   return doc;
 }

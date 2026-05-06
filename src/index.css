@@ -156,6 +156,10 @@
   0%,100% { box-shadow: 0 0 0 0 hsl(var(--accent) / 0); }
   50%     { box-shadow: 0 0 30px 4px hsl(var(--accent) / 0.18); }
 }
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 .animate-flicker  { animation: flicker 1.6s ease-in-out infinite; }
 .animate-fade-up  { animation: fadeUp .5s var(--ease) both; }
 .animate-fade-in  { animation: fadeIn .4s var(--ease) both; }

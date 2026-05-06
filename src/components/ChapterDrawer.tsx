@@ -69,13 +69,6 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
   };
 
   const handleSelect = (c: Chapter) => {
-    if (currentChapter && c.id !== currentChapter.id) {
-      const prog = chapterProgress(currentChapter);
-      if (prog > 0.05 && prog < 0.95) {
-        setPendingJump(c);
-        return;
-      }
-    }
     onSeek(c.startPosition);
     setOpen(false);
   };

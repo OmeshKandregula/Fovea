@@ -185,16 +185,24 @@ export default function Reader() {
     for (const t of sliceTokens) { offsets.push(acc); acc += t.word.length + 1; }
 
     if (ttsCancelRef.current) ttsCancelRef.current();
-    ttsCancelRef.current = speakSentence(sentence, (charIndex) => {
-      // find the largest offset <= charIndex
-      let idx = 0;
-      for (let i = 0; i < offsets.length; i++) {
-        if (offsets[i] <= charIndex) idx = i; else break;
-      }
-      const target = start + idx;
-      const cur = playerRef.current.index;
-      if (target !== cur) playerRef.current.seek(target);
-    });
+    const sentenceEnd = end; // capture token index of last word in sentence
+    ttsCancelRef.current = speakSentence(
+      sentence,
+      (charIndex) => {
+        let idx = 0;
+        for (let i = 0; i < offsets.length; i++) {
+          if (offsets[i] <= charIndex) idx = i; else break;
+        }
+        const target = start + idx;
+        const cur = playerRef.current.index;
+        if (target !== cur) playerRef.current.seek(target);
+      },
+      () => {
+        // sentence finished — advance past it so the next effect tick speaks the next sentence
+        const cur = playerRef.current.index;
+        if (cur <= sentenceEnd) playerRef.current.seek(sentenceEnd + 1);
+      },
+    );
   }, [player.index, player.playing, settings.voiceover, settings.voiceMode, sentBoundaries, tokens, speakSentence]);
 
   // stop speech on pause / unmount / toggle off
