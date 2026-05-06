@@ -85,14 +85,13 @@ export default function Stats() {
   const weekBars = useMemo(() => {
     const today = new Date();
     const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    const out: { d: string; v: number }[] = [];
-    // Find Monday this week
+    const out: { d: string; v: number; date: string }[] = [];
     const day = (today.getDay() + 6) % 7;
     const monday = new Date(today); monday.setDate(today.getDate() - day);
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday); d.setDate(monday.getDate() + i);
       const key = d.toISOString().slice(0, 10);
-      out.push({ d: labels[i], v: streak.history[key] ?? 0 });
+      out.push({ d: labels[i], v: streak.history[key] ?? 0, date: key });
     }
     return out;
   }, [streak.history]);
