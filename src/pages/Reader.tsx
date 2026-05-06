@@ -407,6 +407,25 @@ export default function Reader() {
           </div>
         )}
 
+        {!player.playing && player.index > 0 && player.index === startIndexRef.current && startIndexRef.current > 0 && (
+          <div className="mt-12 text-center space-y-3">
+            <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-text-3">Last left off</div>
+            <div className="text-text-2 text-sm">
+              {currentChapter ? <>Chapter {currentChapter.chapterNumber} · {currentChapter.title}</> : <>{Math.round(progress)}% through</>}
+            </div>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <Button size="lg" onClick={player.play} className="rounded-full px-8 animate-pulse-glow"
+                style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
+                <Play className="w-5 h-5 mr-2" /> Resume
+              </Button>
+              <Button size="lg" variant="ghost" onClick={() => player.seek(0)}
+                className="rounded-full px-6 text-text-2 hover:text-text-1">
+                Start over
+              </Button>
+            </div>
+          </div>
+        )}
+
         {player.index >= tokens.length && (
           <div className="mt-12 w-full">
             <SessionEndCard
@@ -536,6 +555,7 @@ export default function Reader() {
           currentIndex={player.index}
           chapters={chapters}
           chunkSize={settings.chunkSize}
+          currentChapter={currentChapter}
           onSeekChunk={(chunkIdx) => seekToWord(chunkIdx * settings.chunkSize)}
           onClose={() => setLyricsOpen(false)}
         />

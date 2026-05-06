@@ -1,6 +1,7 @@
-// Spotify-lyrics-style full-text view. Current word is highlighted and auto-scrolls
-// into view. Click any word to seek to it.
-import { useEffect, useMemo, useRef } from 'react';
+// Spotify-lyrics-style full-text view. Current word glows and auto-scrolls
+// into view. Click any word to seek. Visual sentence/paragraph break markers.
+// Toggle between "Current chapter" and "Whole text" scope.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Token } from '@/lib/rsvp';
 import type { Chapter } from '@/lib/chaptersCloud';
 
@@ -9,78 +10,117 @@ interface Props {
   currentIndex: number;             // current chunk index
   chapters: Chapter[];
   chunkSize: number;
+  /** chapter the user is currently in (for default scope) */
+  currentChapter: Chapter | null;
   onSeekChunk: (chunkIdx: number) => void;
   onClose: () => void;
 }
 
-export function LyricsView({ tokens, currentIndex, chapters, chunkSize, onSeekChunk, onClose }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null);
+const SENTENCE_END = /[.!?]["')\]]?$/;
+
+export function LyricsView({ tokens, currentIndex, chapters, chunkSize, currentChapter, onSeekChunk, onClose }: Props) {
+  const [scope, setScope] = useState<'chapter' | 'whole'>(currentChapter ? 'chapter' : 'whole');
   const activeRef = useRef<HTMLSpanElement>(null);
 
-  // Map chunk-index -> chapter (by absolute word index).
-  const chapterBoundaries = useMemo(() => {
+  // Resolve visible token range [from, to)
+  const range = useMemo(() => {
+    if (scope === 'chapter' && currentChapter) {
+      const from = Math.floor(currentChapter.startPosition / chunkSize);
+      const to = Math.ceil(currentChapter.endPosition / chunkSize);
+      return { from: Math.max(0, from), to: Math.min(tokens.length, to) };
+    }
+    return { from: 0, to: tokens.length };
+  }, [scope, currentChapter, chunkSize, tokens.length]);
+
+  // Map chunk-index -> chapter (for chapter headings in whole-text mode)
+  const chapterStartChunks = useMemo(() => {
     const map = new Map<number, Chapter>();
-    if (chapters.length === 0) return map;
-    chapters.forEach(c => {
-      const chunkIdx = Math.floor(c.startPosition / chunkSize);
-      map.set(chunkIdx, c);
-    });
+    chapters.forEach(c => { map.set(Math.floor(c.startPosition / chunkSize), c); });
     return map;
   }, [chapters, chunkSize]);
 
   // Auto-scroll active word into view
   useEffect(() => {
-    const el = activeRef.current;
-    if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [currentIndex]);
+    activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [currentIndex, scope]);
+
+  const visibleTokens = tokens.slice(range.from, range.to);
 
   return (
     <div className="fixed inset-0 z-50 bg-background animate-fade-up">
-      {/* Close */}
-      <button
-        onClick={onClose}
-        className="fixed top-6 right-6 z-10 px-4 py-2 rounded-full backdrop-blur-md border border-hairline text-text-2 hover:text-text-1 text-xs tracking-wide"
-        style={{ background: 'hsl(var(--surface) / 0.7)' }}>
-        Close lyrics
-      </button>
-      <div className="fixed top-6 left-6 z-10 font-mono text-[10px] tracking-[0.3em] uppercase text-text-3">
-        Lyrics view · click a word to jump
+      {/* Top bar */}
+      <div className="fixed top-0 left-0 right-0 z-10 px-6 pt-6 pb-4 flex items-center justify-between safe-top backdrop-blur-md"
+        style={{ background: 'hsl(var(--background) / 0.7)' }}>
+        <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-text-3">
+          Lyrics · click a word to jump
+        </div>
+        <div className="flex items-center gap-2">
+          {/* Scope toggle */}
+          <div className="inline-flex rounded-full border border-hairline overflow-hidden text-[11px] font-mono tracking-wider">
+            <button
+              onClick={() => setScope('chapter')}
+              disabled={!currentChapter}
+              className={`px-3 py-1.5 transition-colors ${scope === 'chapter' ? 'text-background' : 'text-text-2 hover:text-text-1 disabled:opacity-40'}`}
+              style={scope === 'chapter' ? { background: 'hsl(var(--text-1))' } : undefined}>
+              Chapter
+            </button>
+            <button
+              onClick={() => setScope('whole')}
+              className={`px-3 py-1.5 transition-colors ${scope === 'whole' ? 'text-background' : 'text-text-2 hover:text-text-1'}`}
+              style={scope === 'whole' ? { background: 'hsl(var(--text-1))' } : undefined}>
+              Whole text
+            </button>
+          </div>
+          <button
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-full border border-hairline text-text-2 hover:text-text-1 text-[11px] tracking-wide">
+            Close
+          </button>
+        </div>
       </div>
 
       {/* Fade masks */}
-      <div className="pointer-events-none fixed top-0 left-0 right-0 h-32 z-[1]"
+      <div className="pointer-events-none fixed top-16 left-0 right-0 h-24 z-[1]"
         style={{ background: 'linear-gradient(180deg, hsl(var(--background)) 0%, transparent 100%)' }} />
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 h-32 z-[1]"
         style={{ background: 'linear-gradient(0deg, hsl(var(--background)) 0%, transparent 100%)' }} />
 
-      <div ref={containerRef} className="h-full overflow-y-auto px-6 py-32">
-        <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] text-text-3 font-display">
-          {tokens.map((t, i) => {
-            const isActive = i === currentIndex;
-            const isPast = i < currentIndex;
-            const chapter = chapterBoundaries.get(i);
+      <div className="h-full overflow-y-auto px-6 pt-32 pb-32">
+        <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
+          {visibleTokens.map((t, i) => {
+            const absIdx = range.from + i;
+            const isActive = absIdx === currentIndex;
+            const isPast = absIdx < currentIndex;
+            const chapter = scope === 'whole' ? chapterStartChunks.get(absIdx) : undefined;
+            const isSentenceEnd = SENTENCE_END.test(t.word);
+
             return (
-              <span key={i}>
-                {chapter && i !== 0 && (
-                  <span className="block my-8 font-mono text-[10px] tracking-[0.3em] uppercase text-accent border-t border-hairline pt-6">
+              <span key={absIdx}>
+                {chapter && absIdx !== range.from && (
+                  <span className="block mt-10 mb-6 font-mono text-[10px] tracking-[0.3em] uppercase text-accent border-t border-hairline pt-5">
                     Ch {chapter.chapterNumber} · {chapter.title}
                   </span>
                 )}
                 <span
                   ref={isActive ? activeRef : undefined}
-                  onClick={() => onSeekChunk(i)}
+                  onClick={() => onSeekChunk(absIdx)}
                   className={[
-                    'cursor-pointer transition-colors duration-200 hover:text-text-1',
-                    isActive ? 'text-text-1 font-medium' : isPast ? 'text-text-2' : 'text-text-3',
+                    'cursor-pointer transition-colors duration-200 hover:text-text-1 rounded px-0.5',
+                    isActive ? 'font-medium' : isPast ? 'text-text-2' : 'text-text-3',
                   ].join(' ')}
                   style={isActive ? {
-                    textShadow: '0 0 18px hsl(var(--accent) / 0.4)',
                     color: 'hsl(var(--accent))',
+                    textShadow: '0 0 18px hsl(var(--accent) / 0.45)',
                   } : undefined}>
                   {t.word}
                 </span>
-                {t.paragraphBreak ? <span className="block h-6" /> : ' '}
+                {t.paragraphBreak ? (
+                  <span className="block my-5 mx-auto h-px w-16 bg-foreground/[0.08]" aria-hidden />
+                ) : isSentenceEnd ? (
+                  <span className="text-text-3/50">  </span>
+                ) : (
+                  ' '
+                )}
               </span>
             );
           })}
