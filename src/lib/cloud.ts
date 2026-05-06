@@ -66,6 +66,10 @@ export const cloud = {
     const wordCount = cleaned.trim().split(/\s+/).filter(Boolean).length;
     await supabase.from('documents').update({ cleaned_content: cleaned, word_count: wordCount } as any).eq('id', id);
   },
+  async replaceDocumentContent(id: string, raw: string, cleaned: string) {
+    const wordCount = cleaned.trim().split(/\s+/).filter(Boolean).length;
+    await supabase.from('documents').update({ content: raw, cleaned_content: cleaned, word_count: wordCount } as any).eq('id', id);
+  },
   async deleteDocument(id: string) {
     await supabase.from('documents').delete().eq('id', id);
   },
