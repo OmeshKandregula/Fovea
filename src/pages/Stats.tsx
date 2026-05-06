@@ -25,7 +25,17 @@ function SectionTitle({ small, title }: { small: string; title: string }) {
 
 export default function Stats() {
   const sessions = useStore(s => s.sessions);
+  const documents = useStore(s => s.documents);
   const streak = useStore(s => s.streak);
+  const sessionsRef = useRef<HTMLDivElement>(null);
+  const [filterDate, setFilterDate] = useState<string | null>(null);
+  const [hoverPt, setHoverPt] = useState<{ i: number; x: number; y: number } | null>(null);
+
+  const docTitle = (id: string) => documents.find(d => d.id === id)?.title ?? 'Untitled';
+  const jumpToDate = (date: string) => {
+    setFilterDate(date);
+    requestAnimationFrame(() => sessionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
 
   const totalWords = useMemo(() => Object.values(streak.history).reduce((a, b) => a + b, 0), [streak.history]);
   const totalMinutes = useMemo(() => sessions.reduce((s, x) => s + (x.endedAt - x.startedAt) / 60000, 0), [sessions]);
