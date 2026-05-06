@@ -600,7 +600,19 @@ export default function Reader() {
           chapters={chapters}
           chunkSize={settings.chunkSize}
           currentChapter={currentChapter}
-          onSeekChunk={(chunkIdx) => seekToWord(chunkIdx * settings.chunkSize)}
+          wordIndex={wordIndex}
+          totalWords={doc.wordCount}
+          documentId={doc.id}
+          documentTitle={doc.title}
+          wpm={settings.wpm}
+          onSeekChunk={(chunkIdx, closeAfter) => {
+            seekToWord(chunkIdx * settings.chunkSize);
+            if (closeAfter) {
+              setLyricsOpen(false);
+              if (!player.playing) player.play();
+            }
+          }}
+          onSeekWord={(w) => seekToWord(w)}
           onClose={() => setLyricsOpen(false)}
         />
       )}
