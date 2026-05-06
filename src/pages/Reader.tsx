@@ -196,28 +196,57 @@ export default function Reader() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-background safe-x ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
+      className={`min-h-screen flex flex-col bg-background safe-x relative overflow-hidden ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
       onMouseMove={() => setShowControls(true)}>
-      {/* Top bar */}
-      <header className={`px-6 py-4 safe-top flex items-center justify-between transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}><X className="w-4 h-4 mr-1" /> Exit</Button>
-        <div className="text-sm text-muted-foreground truncate max-w-md">{doc.title}</div>
-        <Button variant="ghost" size="sm" onClick={() => setHyperfocus(h => !h)}>
-          {hyperfocus ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-        </Button>
+      {/* Spotlight */}
+      <div aria-hidden className="absolute inset-0 pointer-events-none"
+        style={{ background: 'radial-gradient(60% 40% at 50% 50%, rgba(255,255,255,0.025) 0%, transparent 60%)' }} />
+
+      {/* Top progress line */}
+      <div className="absolute top-0 left-0 right-0 h-0.5 bg-foreground/[0.04]">
+        <div className="h-full transition-[width] duration-100"
+          style={{
+            width: `${progress}%`,
+            background: 'linear-gradient(90deg, transparent, hsl(var(--accent)))',
+            boxShadow: '0 0 12px hsl(var(--accent) / 0.18)',
+          }} />
+      </div>
+
+      {/* Top bar — exit + recover */}
+      <header className={`absolute top-6 left-0 right-0 px-8 flex items-center justify-between safe-top transition-opacity duration-300 z-20 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+        <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border border-hairline text-text-2 hover:text-text-1 transition-colors"
+          style={{ background: 'hsl(var(--surface) / 0.7)' }}>
+          <X className="w-3.5 h-3.5" />
+          <span className="text-xs tracking-wide">Close</span>
+        </button>
+        <div className="font-mono text-xs text-text-2 uppercase tracking-[0.06em] truncate max-w-md">
+          {doc.title}{doc.author ? ` · ${doc.author}` : ''}
+        </div>
+        <button onClick={rewind10s}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full backdrop-blur-md border text-accent transition-colors"
+          style={{ background: 'hsl(var(--accent) / 0.06)', borderColor: 'hsl(var(--accent) / 0.20)' }}>
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span className="text-xs tracking-wide">Recover · 10s</span>
+        </button>
       </header>
 
       {/* Word display - touch gesture surface */}
-      <div {...bind()} className="flex-1 flex flex-col items-center justify-center px-6 reader-touch">
+      <div {...bind()} className="flex-1 flex flex-col items-center justify-center px-6 reader-touch relative">
         <div className="w-full max-w-3xl">
           <WordDisplay token={player.token} fontSizeClass={fontSizePx(settings.fontSize)} fontFamilyClass={fontFamilyClass(settings.fontFamily)} />
-          {player.showBreak && <div className="mx-auto mt-12 h-px w-32 bg-primary/40" />}
+          {player.showBreak && <div className="mx-auto mt-12 h-px w-32 bg-accent/40 animate-sweep origin-left" />}
+        </div>
+
+        {/* WPM readout — faint */}
+        <div className="absolute top-[34%] left-1/2 -translate-x-1/2 font-mono text-[11px] tracking-[0.3em] uppercase text-text-3 pointer-events-none">
+          {settings.wpm} wpm · {Math.round(progress)}%
         </div>
 
         {!player.playing && player.index === 0 && (
           <div className="mt-12 text-center space-y-4">
-            <p className="text-muted-foreground">Press <kbd className="px-2 py-0.5 rounded bg-secondary text-xs">Space</kbd> to start</p>
-            <Button size="lg" onClick={player.play} className="rounded-full px-8 animate-pulse-glow">
+            <p className="text-text-2 text-sm">Press <kbd className="px-2 py-0.5 rounded bg-surface-2 text-xs font-mono">Space</kbd> to start</p>
+            <Button size="lg" onClick={player.play} className="rounded-full px-8 animate-pulse-glow"
+              style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
               <Play className="w-5 h-5 mr-2" /> Start reading
             </Button>
           </div>
@@ -238,39 +267,41 @@ export default function Reader() {
       </div>
 
       {/* Bottom controls */}
-      <footer className={`px-6 py-6 safe-bottom transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-        <div className="max-w-3xl mx-auto space-y-4">
-          <div className="h-1 bg-secondary rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-primary transition-all" style={{ width: `${progress}%` }} />
-          </div>
-
-          <div className="flex items-center justify-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => jumpSentence(-1)} title="Prev sentence ([)"><ChevronLeft /></Button>
-            <Button variant="outline" onClick={rewind10s} title="Rewind 10s (R)" className="rounded-full gap-2">
-              <RotateCcw className="w-4 h-4" /> Rewind 10s
-            </Button>
-            <Button size="lg" onClick={player.toggle} className="rounded-full w-14 h-14 p-0 shadow-glow">
-              {player.playing ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
-            </Button>
-            <Button variant="outline" onClick={() => setSettings({ chunkSize: settings.chunkSize === 1 ? 2 : settings.chunkSize === 2 ? 3 : 1 })} className="rounded-full">
-              {settings.chunkSize}× chunk
-            </Button>
-            <Button
-              variant={settings.voiceover ? 'default' : 'ghost'}
-              size="icon"
-              onClick={() => setSettings({ voiceover: !settings.voiceover })}
-              title="Voiceover">
-              {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])"><ChevronRight /></Button>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <span className="text-xs text-muted-foreground w-12">100</span>
+      <footer className={`absolute bottom-8 left-0 right-0 flex justify-center safe-bottom transition-all duration-300 z-20 ${showControls ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
+        <div className="flex items-center gap-4 px-5 py-3 rounded-full border border-hairline backdrop-blur-xl"
+          style={{ background: 'hsl(var(--surface) / 0.7)' }}>
+          <Button variant="ghost" size="icon" onClick={() => jumpSentence(-1)} title="Prev sentence ([)" className="text-text-2 hover:text-text-1">
+            <ChevronLeft />
+          </Button>
+          <div className="w-px h-5 bg-foreground/[0.10]" />
+          <button onClick={player.toggle}
+            className="w-12 h-12 rounded-full grid place-items-center border transition-all"
+            style={{
+              background: player.playing ? 'hsl(var(--accent) / 0.10)' : 'hsl(var(--text-1))',
+              color: player.playing ? 'hsl(var(--accent))' : 'hsl(var(--background))',
+              borderColor: 'hsl(var(--foreground) / 0.10)',
+              boxShadow: player.playing ? '0 0 24px hsl(var(--accent) / 0.18)' : 'none',
+            }}>
+            {player.playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          </button>
+          <div className="w-px h-5 bg-foreground/[0.10]" />
+          <div className="hidden sm:flex items-center gap-3">
+            <span className="font-mono text-[11px] text-text-2 tracking-wider">WPM</span>
             <Slider value={[settings.wpm]} min={100} max={1200} step={10}
-              onValueChange={([v]) => setSettings({ wpm: v })} className="flex-1" />
-            <span className="text-xs text-muted-foreground w-16 tabular-nums">{settings.wpm} WPM</span>
+              onValueChange={([v]) => setSettings({ wpm: v })} className="w-44" />
+            <span className="font-mono text-sm text-text-1 w-11 text-right tabular-nums">{settings.wpm}</span>
           </div>
+          <div className="w-px h-5 bg-foreground/[0.10]" />
+          <Button
+            variant="ghost" size="icon"
+            onClick={() => setSettings({ voiceover: !settings.voiceover })}
+            title="Voiceover"
+            className={settings.voiceover ? 'text-accent' : 'text-text-2'}>
+            {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => jumpSentence(1)} title="Next sentence (])" className="text-text-2 hover:text-text-1">
+            <ChevronRight />
+          </Button>
         </div>
       </footer>
     </div>
