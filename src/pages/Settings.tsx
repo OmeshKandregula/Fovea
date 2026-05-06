@@ -4,6 +4,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
+import { InstallButton } from '@/components/InstallButton';
 
 export default function Settings() {
   const settings = useStore(s => s.settings);
@@ -41,6 +42,21 @@ export default function Settings() {
         <h3 className="font-semibold">Appearance</h3>
         <Row label="Dark mode"><Switch checked={settings.theme === 'dark'} onCheckedChange={(v) => set({ theme: v ? 'dark' : 'light' })} /></Row>
         <Row label="Low-stim mode (mute animations)"><Switch checked={settings.lowStim} onCheckedChange={(v) => set({ lowStim: v })} /></Row>
+      </Card>
+
+      <Card className="p-6 space-y-3">
+        <h3 className="font-semibold">Install</h3>
+        <p className="text-sm text-muted-foreground">Add FocusFlow to your home screen for full-screen, distraction-free reading.</p>
+        <InstallButton />
+      </Card>
+
+      <Card className="p-6 space-y-2">
+        <h3 className="font-semibold">Touch gestures (in reader)</h3>
+        <Shortcut k="Tap" desc="Play / pause" />
+        <Shortcut k="Swipe ←" desc="Rewind 10 seconds" />
+        <Shortcut k="Swipe →" desc="Next sentence" />
+        <Shortcut k="Swipe ↑/↓" desc="WPM ±25" />
+        <Shortcut k="Double tap" desc="Exit session" />
       </Card>
 
       <Card className="p-6 space-y-2">

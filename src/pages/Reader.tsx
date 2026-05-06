@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useDrag } from '@use-gesture/react';
 import { useStore, fontSizePx, fontFamilyClass } from '@/lib/store';
 import { tokenize, chunkTokens, sentenceIndexes } from '@/lib/rsvp';
 import { WordDisplay, useRsvpPlayer } from '@/components/rsvp/WordDisplay';
+import { useWakeLock } from '@/hooks/use-pwa';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
@@ -98,6 +100,31 @@ export default function Reader() {
     return () => window.clearTimeout(t);
   }, [player.playing, player.index]);
 
+  // Wake lock during active reading
+  useWakeLock(player.playing);
+
+  // Touch gestures
+  const lastTapRef = useRef(0);
+  const bind = useDrag(({ swipe: [sx, sy], tap, touches }) => {
+    if (touches > 1) return; // ignore multi-touch
+    if (tap) {
+      const now = Date.now();
+      if (now - lastTapRef.current < 280) {
+        // double-tap = exit
+        navigate(-1);
+        lastTapRef.current = 0;
+      } else {
+        lastTapRef.current = now;
+        player.toggle();
+      }
+      return;
+    }
+    if (sx === -1) rewind10s();
+    else if (sx === 1) jumpSentence(1);
+    else if (sy === -1) setSettings({ wpm: Math.min(1200, settings.wpm + 25) });
+    else if (sy === 1) setSettings({ wpm: Math.max(100, settings.wpm - 25) });
+  }, { filterTaps: true, swipe: { distance: 40, velocity: 0.2 } });
+
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
   }
@@ -106,10 +133,10 @@ export default function Reader() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-background ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
+      className={`min-h-screen flex flex-col bg-background safe-x ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
       onMouseMove={() => setShowControls(true)}>
       {/* Top bar */}
-      <header className={`px-6 py-4 flex items-center justify-between transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      <header className={`px-6 py-4 safe-top flex items-center justify-between transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <Button variant="ghost" size="sm" onClick={() => navigate(-1)}><X className="w-4 h-4 mr-1" /> Exit</Button>
         <div className="text-sm text-muted-foreground truncate max-w-md">{doc.title}</div>
         <Button variant="ghost" size="sm" onClick={() => setHyperfocus(h => !h)}>
@@ -117,8 +144,8 @@ export default function Reader() {
         </Button>
       </header>
 
-      {/* Word display */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6">
+      {/* Word display - touch gesture surface */}
+      <div {...bind()} className="flex-1 flex flex-col items-center justify-center px-6 reader-touch">
         <div className="w-full max-w-3xl">
           <WordDisplay token={player.token} fontSizeClass={fontSizePx(settings.fontSize)} fontFamilyClass={fontFamilyClass(settings.fontFamily)} />
           {player.showBreak && <div className="mx-auto mt-12 h-px w-32 bg-primary/40" />}
@@ -143,7 +170,7 @@ export default function Reader() {
       </div>
 
       {/* Bottom controls */}
-      <footer className={`px-6 py-6 transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      <footer className={`px-6 py-6 safe-bottom transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <div className="max-w-3xl mx-auto space-y-4">
           <div className="h-1 bg-secondary rounded-full overflow-hidden">
             <div className="h-full bg-gradient-primary transition-all" style={{ width: `${progress}%` }} />
