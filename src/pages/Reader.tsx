@@ -5,6 +5,8 @@ import { useStore, fontSizePx, fontFamilyClass } from '@/lib/store';
 import { tokenize, chunkTokens, sentenceIndexes } from '@/lib/rsvp';
 import { WordDisplay, useRsvpPlayer } from '@/components/rsvp/WordDisplay';
 import { useWakeLock } from '@/hooks/use-pwa';
+import { useAuth } from '@/hooks/use-auth';
+import { cloud } from '@/lib/cloud';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
@@ -12,6 +14,7 @@ import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimi
 export default function Reader() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const doc = useStore(s => s.documents.find(d => d.id === id));
   const settings = useStore(s => s.settings);
   const setSettings = useStore(s => s.setSettings);
@@ -35,25 +38,30 @@ export default function Reader() {
     speedRamp: settings.speedRamp,
   });
 
-  // persist position throttled
+  // persist position throttled — local + cloud
   useEffect(() => {
     if (!doc) return;
-    const t = window.setTimeout(() => updatePosition(doc.id, player.index), 400);
+    const t = window.setTimeout(() => {
+      updatePosition(doc.id, player.index);
+      cloud.updatePosition(doc.id, player.index).catch(() => {});
+    }, 600);
     return () => window.clearTimeout(t);
   }, [player.index, doc, updatePosition]);
 
-  // record session on unmount
+  // record session on unmount — local + cloud
   useEffect(() => () => {
     if (!doc) return;
     const wordsRead = Math.max(0, player.index - startIndexRef.current) * settings.chunkSize;
     if (wordsRead > 5) {
-      recordSession({
+      const sess = {
         documentId: doc.id,
         startedAt: sessionStart.current,
         endedAt: Date.now(),
         wordsRead,
         wpm: settings.wpm,
-      });
+      };
+      recordSession(sess);
+      if (user) cloud.recordSession(user.id, sess).catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

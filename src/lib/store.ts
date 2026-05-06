@@ -7,9 +7,11 @@ export type Document = {
   author?: string;
   text: string;
   wordCount: number;
-  position: number; // current word index
+  position: number;
   createdAt: number;
   lastReadAt?: number;
+  storagePath?: string;
+  format?: string;
 };
 
 export type SessionRecord = {
