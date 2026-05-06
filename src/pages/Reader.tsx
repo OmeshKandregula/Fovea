@@ -299,6 +299,7 @@ export default function Reader() {
             <span className="font-mono text-sm text-text-1 w-11 text-right tabular-nums">{settings.wpm}</span>
           </div>
           <div className="w-px h-5 bg-foreground/[0.10]" />
+          <ReaderSettingsPanel onOpenChange={(o) => { if (o && player.playing) player.pause(); }} />
           <Button
             variant="ghost" size="icon"
             onClick={() => setSettings({ voiceover: !settings.voiceover })}
