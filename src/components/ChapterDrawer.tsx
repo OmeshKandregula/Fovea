@@ -84,48 +84,46 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
     }
   };
 
-  if (chapters.length === 0) {
-    return (
-      <button onClick={() => setOpen(true)} title="Chapters (C)"
-        className="text-text-2 hover:text-text-1 transition-colors p-2 rounded-full">
-        <Menu className="w-4 h-4" />
-      </button>
-    );
-  }
-
   const inQueueCount = chapters.filter(c => c.isInQueue).length;
+  const hasChapters = chapters.length > 0;
 
   return (
     <>
-      <button onClick={() => setOpen(true)} title="Chapters (C)"
-        className="text-text-2 hover:text-text-1 transition-colors p-2 rounded-full inline-flex items-center gap-2">
+      <button
+        type="button"
+        onPointerDown={(e) => { e.stopPropagation(); }}
+        onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+        title="Chapters (C)"
+        className="text-text-2 hover:text-text-1 transition-colors p-2 rounded-full inline-flex items-center gap-2 cursor-pointer">
         <Menu className="w-4 h-4" />
         <span className="font-mono text-[10px] tracking-[0.25em] uppercase hidden sm:inline">
-          {currentChapter ? `Ch ${currentChapter.chapterNumber}` : 'Chapters'}
+          {hasChapters ? (currentChapter ? `Ch ${currentChapter.chapterNumber}` : 'Chapters') : 'Chapters'}
         </span>
       </button>
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40 bg-background/30 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+          <div
+            className="fixed inset-0 z-[80] bg-background/60 backdrop-blur-[2px] animate-in fade-in"
+            onClick={() => setOpen(false)}
+          />
           <aside
             role="dialog" aria-label="Chapters"
+            onClick={(e) => e.stopPropagation()}
             className={[
-              'fixed z-50 bg-bg-2 border-hairline animate-fade-up',
-              // Desktop: left sidebar 320px
-              'md:top-0 md:bottom-0 md:left-0 md:w-[320px] md:border-r md:rounded-none',
-              // Mobile: bottom sheet 60vh
-              'bottom-0 left-0 right-0 max-h-[60vh] rounded-t-2xl border-t md:max-h-none',
+              'fixed z-[90] border-hairline animate-in slide-in-from-left',
+              'md:top-0 md:bottom-0 md:left-0 md:w-[360px] md:border-r md:rounded-none',
+              'bottom-0 left-0 right-0 max-h-[75vh] rounded-t-2xl border-t md:max-h-none flex flex-col',
             ].join(' ')}
             style={{ background: 'hsl(240 12% 7%)' }}>
 
             {/* Mobile drag handle */}
-            <div className="md:hidden flex justify-center pt-2 pb-1">
+            <div className="md:hidden flex justify-center pt-2 pb-1 shrink-0">
               <div className="w-10 h-1 rounded-full bg-foreground/20" />
             </div>
 
             {/* Header */}
-            <header className="px-5 pt-4 pb-4 border-b border-hairline">
+            <header className="px-5 pt-4 pb-4 border-b border-hairline shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="font-mono text-[9px] tracking-[0.3em] uppercase text-text-3 mb-1">Reading</div>
@@ -157,8 +155,13 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
             </header>
 
             {/* List */}
-            <div className="overflow-y-auto" style={{ maxHeight: 'calc(60vh - 120px)' }}>
-              <ul className="md:max-h-none">
+            <div className="flex-1 overflow-y-auto md:max-h-none" style={{ maxHeight: 'calc(75vh - 140px)' }}>
+              {chapters.length === 0 ? (
+                <div className="px-5 py-12 text-center text-text-3 text-sm">
+                  No chapters detected for this document.
+                </div>
+              ) : (
+              <ul>
                 {chapters.map(c => {
                   const isCurrent = currentChapter?.id === c.id;
                   const prog = chapterProgress(c);
@@ -217,6 +220,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
                   );
                 })}
               </ul>
+              )}
             </div>
           </aside>
 
