@@ -158,8 +158,8 @@ export function LyricsView({
                   onPointerDown={(e) => { e.stopPropagation(); }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    // Seek to this word AND return to RSVP so the user can keep reading.
-                    onSeekChunk(absIdx, true);
+                    // Seek to this word but stay in lyrics view.
+                    onSeekChunk(absIdx, false);
                   }}
                   className={[
                     'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
