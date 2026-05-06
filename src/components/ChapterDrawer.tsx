@@ -220,6 +220,7 @@ export function ChapterDrawer({ documentId, documentTitle, position, totalWords,
                   );
                 })}
               </ul>
+              )}
             </div>
           </aside>
 
