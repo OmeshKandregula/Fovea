@@ -24,8 +24,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isReader) return <>{children}</>;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 backdrop-blur-xl bg-background/70 border-b border-border">
+    <div className="min-h-screen bg-background text-foreground safe-x">
+      <header className="sticky top-0 z-30 backdrop-blur-xl bg-background/70 border-b border-border safe-top">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-gradient-primary shadow-glow grid place-items-center">
@@ -48,8 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="max-w-6xl mx-auto px-6 py-8">{children}</main>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur-xl bg-background/80 border-t border-border">
+      <main className="max-w-6xl mx-auto px-6 py-8 pb-24 md:pb-8">{children}</main>
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur-xl bg-background/80 border-t border-border safe-bottom">
         <div className="flex items-center justify-around py-2">
           {items.map(({ to, label, icon: Icon }) => (
             <Link key={to} to={to}
