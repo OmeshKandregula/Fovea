@@ -54,6 +54,7 @@ export default function Reader() {
     initialIndex: Math.min(doc?.position ?? 0, Math.max(0, tokens.length - 1)),
     wpm: settings.wpm,
     speedRamp: settings.speedRamp,
+    externalDrive: settings.voiceover && settings.voiceMode === 'sentence', // TTS drives index in sentence mode
   });
 
   // persist position throttled — local + cloud
@@ -140,7 +141,7 @@ export default function Reader() {
       .then(({ data }) => data && setAiCache({ summary: (data as any).summary ?? undefined, quiz: (data as any).quiz ?? undefined }));
   }, [doc?.id]);
 
-  // ---- TTS voiceover ----
+  // ---- TTS voiceover (drives RSVP index for perfect sync) ----
   const ttsOpts = {
     voiceURI: settings.voiceURI,
     pitch: settings.voicePitch,
@@ -151,32 +152,58 @@ export default function Reader() {
   const speakWord = useWordSpeaker(ttsOpts, settings.wpm);
   const speakSentence = useSentenceSpeaker(ttsOpts, settings.wpm);
   const lastSentenceStart = useRef(-1);
+  const ttsCancelRef = useRef<(() => void) | null>(null);
+  const playerRef = useRef(player);
+  playerRef.current = player;
 
-  // word mode: speak each word as it shows
+  // word mode: speak each word AFTER it shows; do not advance the visual via
+  // a separate clock — the RSVP timer cadence and `synth.cancel()` keep them
+  // tightly coupled because each new index triggers exactly one utterance.
   useEffect(() => {
     if (!settings.voiceover || !player.playing || settings.voiceMode !== 'word') return;
     if (player.token) speakWord(player.token.word);
   }, [player.index, player.playing, settings.voiceover, settings.voiceMode, player.token, speakWord]);
 
-  // sentence mode: when crossing into a new sentence, speak the whole sentence
+  // sentence mode: speech is the clock. When a new sentence is reached,
+  // speak it and advance the visual word index from `onboundary` events so
+  // the highlighted word always matches the spoken word.
   useEffect(() => {
     if (!settings.voiceover || !player.playing || settings.voiceMode !== 'sentence') return;
-    // find sentence start <= player.index
-    const start = (() => {
-      let s = 0;
-      for (const i of sentBoundaries) { if (i < player.index) s = i + 1; else break; }
-      return s;
-    })();
+    // sentence start <= player.index
+    let start = 0;
+    for (const i of sentBoundaries) { if (i < player.index) start = i + 1; else break; }
     if (start === lastSentenceStart.current) return;
     lastSentenceStart.current = start;
     const end = sentBoundaries.find(i => i >= player.index) ?? tokens.length - 1;
-    const sentence = tokens.slice(start, end + 1).map(t => t.word).join(' ');
-    if (sentence.trim()) speakSentence(sentence);
+    const sliceTokens = tokens.slice(start, end + 1);
+    const sentence = sliceTokens.map(t => t.word).join(' ');
+    if (!sentence.trim()) return;
+
+    // Build cumulative char offsets so we can map onboundary -> token index.
+    const offsets: number[] = [];
+    let acc = 0;
+    for (const t of sliceTokens) { offsets.push(acc); acc += t.word.length + 1; }
+
+    if (ttsCancelRef.current) ttsCancelRef.current();
+    ttsCancelRef.current = speakSentence(sentence, (charIndex) => {
+      // find the largest offset <= charIndex
+      let idx = 0;
+      for (let i = 0; i < offsets.length; i++) {
+        if (offsets[i] <= charIndex) idx = i; else break;
+      }
+      const target = start + idx;
+      const cur = playerRef.current.index;
+      if (target !== cur) playerRef.current.seek(target);
+    });
   }, [player.index, player.playing, settings.voiceover, settings.voiceMode, sentBoundaries, tokens, speakSentence]);
 
   // stop speech on pause / unmount / toggle off
   useEffect(() => {
-    if (!player.playing || !settings.voiceover) cancelSpeech();
+    if (!player.playing || !settings.voiceover) {
+      cancelSpeech();
+      ttsCancelRef.current = null;
+      lastSentenceStart.current = -1;
+    }
   }, [player.playing, settings.voiceover]);
   useEffect(() => () => cancelSpeech(), []);
 
