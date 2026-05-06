@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { cloud } from '@/lib/cloud';
 import { extractPdf } from '@/lib/pdf';
 import { extractEpub } from '@/lib/epub';
+import { cleanBookTitle } from '@/lib/titleClean';
 import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
 import { supabase } from '@/integrations/supabase/client';
@@ -289,7 +290,7 @@ function BookTile({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number; 
         <div className="absolute font-mono text-[9px] text-text-1">{Math.round(progress * 100)}</div>
       </div>
       <div className="mt-3.5 pl-0.5">
-        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{doc.title}</div>
+        <div className="font-display text-[15px] font-medium text-text-1" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
         {doc.author && <div className="font-display text-xs text-text-3 italic">{doc.author}</div>}
         <div className="text-[11px] text-text-3 mt-1 font-mono">~{estimateMinutes(doc.wordCount - doc.position, wpm)} min left</div>
       </div>
@@ -313,7 +314,7 @@ function ArticleRow({ doc, wpm, onOpen, onDelete }: { doc: Document; wpm: number
       <div className="w-8 h-8 rounded-lg bg-surface-2 grid place-items-center font-display italic text-sm text-text-2">{source.charAt(0).toUpperCase()}</div>
       <div className="min-w-0">
         <div className="eyebrow !tracking-[0.2em] mb-1.5 truncate">{source}</div>
-        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{doc.title}</div>
+        <div className="font-display text-lg font-medium text-text-1 leading-tight" style={{ letterSpacing: '-0.01em' }}>{cleanBookTitle(doc.title)}</div>
       </div>
       <div className="font-mono text-xs text-text-2 text-right whitespace-nowrap">
         {estimateMinutes(doc.wordCount, wpm)} min<br />
