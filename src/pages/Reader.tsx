@@ -466,8 +466,15 @@ export default function Reader() {
             position={wordIndex}
             totalWords={doc.wordCount}
             wpm={settings.wpm}
-            onSeek={(w) => player.seek(Math.floor(w / settings.chunkSize))}
+            onSeek={(w) => seekToWord(w)}
           />
+          <Button
+            variant="ghost" size="icon"
+            onClick={() => setLyricsOpen(true)}
+            title="Lyrics view"
+            className="text-text-2 hover:text-text-1">
+            <AlignLeft className="w-4 h-4" />
+          </Button>
           {/* Overflow menu: skip / restart chapter */}
           <div className="relative">
             <Button variant="ghost" size="icon" onClick={() => setShowMore(o => !o)} title="More" className="text-text-2 hover:text-text-1">
