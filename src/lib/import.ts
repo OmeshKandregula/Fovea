@@ -38,12 +38,14 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     stripFootnotes: settings.stripFootnotes,
   };
 
+  updateP({ stage: 'extracting', progress: 25, message: 'Cleaning text…' });
   const ruled = ruleClean(input.text, opts);
   let finalText = ruled.text;
   let aiRemoved = 0;
 
   if (settings.autoClean && countWords(ruled.text) >= 500) {
     try {
+      updateP({ stage: 'cleaning', progress: 45, message: 'AI cleaning…' });
       toast.info('AI is cleaning your document…');
       const { data, error } = await supabase.functions.invoke('clean-text', {
         body: { text: ruled.text },
@@ -59,6 +61,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     }
   }
 
+  updateP({ stage: 'finalizing', progress: 75, message: 'Saving…' });
   const inserted = await cloud.addDocument(userId, {
     title: input.title,
     author: input.author,
@@ -84,6 +87,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     sourceUrl: (inserted as any).source_url ?? undefined,
   };
   useStore.setState(s => ({ documents: [doc, ...s.documents] }));
+  updateP({ stage: 'detecting', progress: 88, message: 'Detecting chapters…' });
 
   // ---- Chapter detection ----
   try {
