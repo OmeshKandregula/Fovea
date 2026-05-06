@@ -27,7 +27,9 @@ Preserve:
 
 Return only the cleaned text. No explanation. No preamble.`;
 
-const CHUNK_WORDS = 2000;
+const CHUNK_WORDS = 4000;
+const MAX_CHUNKS = 12; // hard cap to stay under 150s edge timeout
+const CONCURRENCY = 4;
 
 function chunk(text: string): string[] {
   const words = text.split(/(\s+)/); // keep whitespace
@@ -85,18 +87,39 @@ serve(async (req) => {
       });
     }
 
-    const chunks = chunk(text);
-    const cleaned: string[] = [];
-    for (const c of chunks) {
-      try {
-        cleaned.push(await cleanChunk(c, key));
-      } catch (e) {
-        console.error("chunk failed, keeping raw:", e);
-        cleaned.push(c);
+    let chunks = chunk(text);
+    let truncated = false;
+    if (chunks.length > MAX_CHUNKS) {
+      // Too big to clean within edge timeout — clean the first MAX_CHUNKS,
+      // append remainder raw. Better than 504-ing the whole import.
+      truncated = true;
+      const tail = chunks.slice(MAX_CHUNKS).join("");
+      chunks = chunks.slice(0, MAX_CHUNKS);
+      chunks.push(tail); // last entry kept raw via the catch path below
+    }
+
+    const cleaned: string[] = new Array(chunks.length);
+    let cursor = 0;
+    async function worker() {
+      while (true) {
+        const i = cursor++;
+        if (i >= chunks.length) return;
+        if (truncated && i === chunks.length - 1) {
+          cleaned[i] = chunks[i]; // raw tail
+          continue;
+        }
+        try {
+          cleaned[i] = await cleanChunk(chunks[i], key);
+        } catch (e) {
+          console.error("chunk failed, keeping raw:", e);
+          cleaned[i] = chunks[i];
+        }
       }
     }
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, worker));
+
     const out = cleaned.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
-    return new Response(JSON.stringify({ cleaned: out }), {
+    return new Response(JSON.stringify({ cleaned: out, truncated }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
