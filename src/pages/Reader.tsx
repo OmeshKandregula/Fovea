@@ -234,7 +234,13 @@ export default function Reader() {
       {/* Word display - touch gesture surface */}
       <div {...bind()} className="flex-1 flex flex-col items-center justify-center px-6 reader-touch relative">
         <div className="w-full max-w-3xl">
-          <WordDisplay token={player.token} fontSizeClass={fontSizePx(settings.fontSize)} fontFamilyClass={fontFamilyClass(settings.fontFamily)} />
+          <WordDisplay
+            token={player.token}
+            fontSizeClass={fontSizePx(settings.fontSize)}
+            fontFamilyClass={fontFamilyClass(settings.fontFamily)}
+            letterSpacing={settings.letterSpacing}
+            highSpeed={settings.wpm >= 600}
+          />
           {player.showBreak && <div className="mx-auto mt-12 h-px w-32 bg-accent/40 animate-sweep origin-left" />}
         </div>
 
