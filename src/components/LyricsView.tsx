@@ -58,8 +58,15 @@ export function LyricsView({
     return map;
   }, [chapters, chunkSize]);
 
-  // Auto-scroll active word into view
+  // Auto-scroll active word into view, but only when the index actually
+  // moves and the user isn't actively scrolling. Otherwise scrollIntoView
+  // fights the user's wheel/touch and the page feels frozen.
+  const lastScrolledIdx = useRef(-1);
+  const userScrollingUntil = useRef(0);
   useEffect(() => {
+    if (Date.now() < userScrollingUntil.current) return;
+    if (lastScrolledIdx.current === currentIndex) return;
+    lastScrolledIdx.current = currentIndex;
     activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [currentIndex, scope]);
 
