@@ -78,6 +78,8 @@ export default function Reader() {
         return { ...source, title: a.title, chapterNumber: i + 1, queueOrder: i, startPosition: start, endPosition: end, wordCount: Math.max(0, end - start) };
       });
       setChapters(id, repaired);
+      const keptIds = new Set(repaired.map(c => c.id));
+      chaptersCloud.deleteMany(chapters.filter(c => !keptIds.has(c.id)).map(c => c.id)).catch(() => {});
       // Persist quietly
       repaired.forEach(c => {
         chaptersCloud.update(c.id, {
