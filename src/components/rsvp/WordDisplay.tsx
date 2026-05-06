@@ -110,8 +110,12 @@ interface PlayerProps {
   onComplete?: () => void;
 }
 
-/** Stateful RSVP player; isolated from layout. */
-export function useRsvpPlayer({ tokens, initialIndex = 0, wpm, speedRamp }: Omit<PlayerProps, 'fontSizeClass' | 'fontFamilyClass'>) {
+/** Stateful RSVP player; isolated from layout.
+ * When `externalDrive` is true, the internal cadence timer is suspended so an
+ * outside source (e.g. TTS word boundary events) can drive `seek` for perfect
+ * audio/visual sync. `playing` still reflects user intent.
+ */
+export function useRsvpPlayer({ tokens, initialIndex = 0, wpm, speedRamp, externalDrive = false }: Omit<PlayerProps, 'fontSizeClass' | 'fontFamilyClass'> & { externalDrive?: boolean }) {
   const [index, setIndex] = useState(initialIndex);
   const [playing, setPlaying] = useState(false);
   const [showBreak, setShowBreak] = useState(false);
@@ -126,7 +130,7 @@ export function useRsvpPlayer({ tokens, initialIndex = 0, wpm, speedRamp }: Omit
   }, [wpm, speedRamp, playing]);
 
   useEffect(() => {
-    if (!playing) { if (timerRef.current) window.clearTimeout(timerRef.current); return; }
+    if (!playing || externalDrive) { if (timerRef.current) window.clearTimeout(timerRef.current); return; }
     if (index >= tokens.length) { setPlaying(false); return; }
     const tok = tokens[index];
     const base = 60000 / effectiveWpm();
