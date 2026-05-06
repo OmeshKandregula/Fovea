@@ -14,6 +14,96 @@ export type Database = {
   }
   public: {
     Tables: {
+      chapter_sessions: {
+        Row: {
+          avg_wpm: number
+          chapter_id: string
+          completion_percentage: number
+          created_at: string
+          ended_at: string
+          id: string
+          started_at: string
+          user_id: string
+          words_read: number
+        }
+        Insert: {
+          avg_wpm?: number
+          chapter_id: string
+          completion_percentage?: number
+          created_at?: string
+          ended_at: string
+          id?: string
+          started_at: string
+          user_id: string
+          words_read?: number
+        }
+        Update: {
+          avg_wpm?: number
+          chapter_id?: string
+          completion_percentage?: number
+          created_at?: string
+          ended_at?: string
+          id?: string
+          started_at?: string
+          user_id?: string
+          words_read?: number
+        }
+        Relationships: []
+      }
+      chapters: {
+        Row: {
+          chapter_number: number
+          completed_at: string | null
+          created_at: string
+          detection_method: string
+          document_id: string
+          end_position: number
+          id: string
+          is_bookmarked: boolean
+          is_in_queue: boolean
+          queue_order: number
+          start_position: number
+          status: string
+          title: string
+          user_id: string
+          word_count: number
+        }
+        Insert: {
+          chapter_number: number
+          completed_at?: string | null
+          created_at?: string
+          detection_method?: string
+          document_id: string
+          end_position?: number
+          id?: string
+          is_bookmarked?: boolean
+          is_in_queue?: boolean
+          queue_order?: number
+          start_position?: number
+          status?: string
+          title: string
+          user_id: string
+          word_count?: number
+        }
+        Update: {
+          chapter_number?: number
+          completed_at?: string | null
+          created_at?: string
+          detection_method?: string
+          document_id?: string
+          end_position?: number
+          id?: string
+          is_bookmarked?: boolean
+          is_in_queue?: boolean
+          queue_order?: number
+          start_position?: number
+          status?: string
+          title?: string
+          user_id?: string
+          word_count?: number
+        }
+        Relationships: []
+      }
       documents: {
         Row: {
           author: string | null
@@ -73,6 +163,7 @@ export type Database = {
       }
       highlights: {
         Row: {
+          chapter_id: string | null
           created_at: string
           document_id: string
           id: string
@@ -82,6 +173,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          chapter_id?: string | null
           created_at?: string
           document_id: string
           id?: string
@@ -91,6 +183,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          chapter_id?: string | null
           created_at?: string
           document_id?: string
           id?: string
