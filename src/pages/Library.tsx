@@ -96,7 +96,8 @@ export default function Library() {
     try {
       const ep = await extractEpub(file);
       updatePending(pid, { stage: 'uploading', progress: 32, title: ep.title || baseTitle, message: 'Uploading…' });
-      const path = `${user!.id}/${crypto.randomUUID()}-${file.name}`;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);
+      const path = `${user!.id}/${crypto.randomUUID()}-${safeName}`;
       const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
       if (up.error) throw up.error;
       const doc = await importDocument(user!.id, {
