@@ -137,10 +137,12 @@ export default function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const rewind10s = useCallback(() => {
-    const wordsToRewind = Math.round((settings.wpm / 60) * 10 / settings.chunkSize);
-    player.seek(player.index - wordsToRewind);
+  const skipSeconds = useCallback((dir: 1 | -1) => {
+    const chunks = Math.max(1, Math.round((settings.wpm / 60) * 10 / settings.chunkSize));
+    player.seek(player.index + dir * chunks);
   }, [player, settings.wpm, settings.chunkSize]);
+  const rewind10s = useCallback(() => skipSeconds(-1), [skipSeconds]);
+  const forward10s = useCallback(() => skipSeconds(1), [skipSeconds]);
 
   const sentBoundaries = useMemo(() => sentenceIndexes(tokens), [tokens]);
   const jumpSentence = useCallback((dir: 1 | -1) => {
