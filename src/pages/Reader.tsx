@@ -31,6 +31,7 @@ export default function Reader() {
 
   const [hyperfocus, setHyperfocus] = useState(false);
   const [showControls, setShowControls] = useState(true);
+  const [showMore, setShowMore] = useState(false);
   const sessionStart = useRef(Date.now());
   const startIndexRef = useRef(doc?.position ?? 0);
 
