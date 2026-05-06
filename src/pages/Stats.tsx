@@ -232,10 +232,11 @@ export default function Stats() {
               const h = (d.v / barMax) * 100;
               const isPeak = d.v === barMax && d.v > 0;
               return (
-                <div key={i} className="flex-1 flex flex-col items-center gap-2 h-full">
+                <button key={i} onClick={() => d.v > 0 && jumpToDate(d.date)} disabled={d.v === 0}
+                  className={`flex-1 flex flex-col items-center gap-2 h-full ${d.v > 0 ? 'cursor-pointer group' : ''}`}>
                   <div className="flex-1 w-full flex flex-col justify-end">
                     <div className={`font-mono text-[10px] text-center mb-1.5 ${isPeak ? 'text-accent' : 'text-text-3'}`}>{d.v.toLocaleString()}</div>
-                    <div className="w-full transition-all rounded-t-sm"
+                    <div className="w-full transition-all rounded-t-sm group-hover:brightness-125"
                       style={{
                         height: `${h}%`,
                         background: isPeak ? 'linear-gradient(180deg, hsl(var(--accent)), hsl(var(--accent) / 0.3))' : 'hsl(var(--foreground) / 0.08)',
@@ -243,7 +244,7 @@ export default function Stats() {
                       }} />
                   </div>
                   <div className={`font-mono text-[11px] tracking-wide ${isPeak ? 'text-text-1' : 'text-text-3'}`}>{d.d}</div>
-                </div>
+                </button>
               );
             })}
           </div>
