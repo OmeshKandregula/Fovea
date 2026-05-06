@@ -7,6 +7,8 @@ export interface ArticleResult {
   text: string;
   sourceUrl: string;
   source: string; // display label e.g. "Substack" or domain
+  /** Section markers from <h2>/<h3> headings in reading order. */
+  sections: { title: string; level: 2 | 3; wordOffset: number }[];
 }
 
 const SUBSTACK_STRIP = [
@@ -45,9 +47,17 @@ export async function extractArticle(url: string): Promise<ArticleResult> {
   tmp.innerHTML = parsed.content || '';
   tmp.querySelectorAll('script, style, sup').forEach(el => el.remove());
   const blocks: string[] = [];
+  const sections: ArticleResult['sections'] = [];
+  let runningWords = 0;
   tmp.querySelectorAll('p, h1, h2, h3, h4, li, blockquote').forEach(el => {
     const t = (el.textContent || '').trim();
-    if (t) blocks.push(t);
+    if (!t) return;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'h2' || tag === 'h3') {
+      sections.push({ title: t, level: tag === 'h2' ? 2 : 3, wordOffset: runningWords });
+    }
+    blocks.push(t);
+    runningWords += t.split(/\s+/).filter(Boolean).length;
   });
   const text = blocks.join('\n\n').replace(/\s+\n/g, '\n');
 
@@ -57,5 +67,6 @@ export async function extractArticle(url: string): Promise<ArticleResult> {
     text,
     sourceUrl: url,
     source: isSubstack ? 'Substack' : u.hostname.replace(/^www\./, ''),
+    sections,
   };
 }

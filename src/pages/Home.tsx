@@ -82,6 +82,7 @@ export default function Home() {
       const doc = await importDocument(user.id, {
         title: art.title, author: art.author, text: art.text,
         format: 'article', sourceUrl: art.sourceUrl,
+        detect: { kind: 'html', sections: art.sections },
       });
       setUrl('');
       navigate(`/read/${doc.id}`);
