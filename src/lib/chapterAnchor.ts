@@ -31,12 +31,12 @@ function headingDensity(units: Unit[], start: number, window = 90): number {
   return count;
 }
 
-function findBestTitle(units: Unit[], seq: string[], fromToken: number): number {
+function findBestTitle(units: Unit[], seq: string[], expectedToken: number): number {
   if (seq.length === 0) return -1;
   let bestToken = -1;
   let bestScore = -Infinity;
+  const genericShort = seq.length <= 2 && /^(chapter|book|section|part)$/.test(seq[0] ?? '');
   outer: for (let i = 0; i <= units.length - seq.length; i++) {
-    if (units[i].tokenIndex < fromToken) continue;
     for (let j = 0; j < seq.length; j++) {
       if (units[i + j].word !== seq[j]) continue outer;
     }
@@ -47,7 +47,7 @@ function findBestTitle(units: Unit[], seq: string[], fromToken: number): number 
     let score = 100 - density * 30;
     if (density >= 4) score -= 120;
     if (tokenIndex < 600 && units.length > 3000 && density >= 2) score -= 80;
-    score += Math.min(20, tokenIndex / 5000);
+    if (genericShort) score -= Math.abs(tokenIndex - expectedToken) / 150;
     if (score > bestScore) {
       bestScore = score;
       bestToken = tokenIndex;
@@ -90,14 +90,11 @@ export function reanchorChapters<T extends ChapterLike>(detected: T[], finalText
   const units = normalizedUnits(finalText);
   const total = tokenize(finalText).length;
 
-  let cursor = 0;
   const anchored: T[] = detected.map((c, i) => {
     const words = titleWords(c.title);
-    const found = findBestTitle(units, words, Math.max(0, cursor - 20));
-    let pos = found >= 0 ? found : Math.max(cursor, Math.min(c.startPosition, total));
+    const found = findBestTitle(units, words, c.startPosition);
+    let pos = found >= 0 ? found : Math.min(c.startPosition, total);
     if (i === 0 || /^front matter$/i.test(c.title.trim())) pos = 0;
-    if (pos < cursor && i > 0) pos = cursor;
-    cursor = pos;
     return { ...c, startPosition: pos };
   }).sort((a, b) => a.startPosition - b.startPosition);
 
