@@ -46,7 +46,7 @@ export function useWordSpeaker(opts: TtsOptions, wpm: number) {
 
 /** Speak a full sentence; fires onBoundary callback per word index inside sentence. */
 export function useSentenceSpeaker(opts: TtsOptions, wpm: number) {
-  const speak = useCallback((sentence: string, onBoundary?: (charIndex: number) => void) => {
+  const speak = useCallback((sentence: string, onBoundary?: (charIndex: number) => void, onEnd?: () => void) => {
     if (!synth || !sentence) return () => {};
     synth.cancel();
     const u = new SpeechSynthesisUtterance(sentence);
@@ -60,6 +60,8 @@ export function useSentenceSpeaker(opts: TtsOptions, wpm: number) {
     u.onboundary = (e) => {
       if (e.name === 'word') onBoundary?.(e.charIndex);
     };
+    u.onend = () => onEnd?.();
+    u.onerror = () => onEnd?.();
     synth.speak(u);
     return () => synth.cancel();
   }, [opts, wpm]);
