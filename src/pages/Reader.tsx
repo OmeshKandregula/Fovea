@@ -100,6 +100,31 @@ export default function Reader() {
     return () => window.clearTimeout(t);
   }, [player.playing, player.index]);
 
+  // Wake lock during active reading
+  useWakeLock(player.playing);
+
+  // Touch gestures
+  const lastTapRef = useRef(0);
+  const bind = useDrag(({ swipe: [sx, sy], tap, touches }) => {
+    if (touches > 1) return; // ignore multi-touch
+    if (tap) {
+      const now = Date.now();
+      if (now - lastTapRef.current < 280) {
+        // double-tap = exit
+        navigate(-1);
+        lastTapRef.current = 0;
+      } else {
+        lastTapRef.current = now;
+        player.toggle();
+      }
+      return;
+    }
+    if (sx === -1) rewind10s();
+    else if (sx === 1) jumpSentence(1);
+    else if (sy === -1) setSettings({ wpm: Math.min(1200, settings.wpm + 25) });
+    else if (sy === 1) setSettings({ wpm: Math.max(100, settings.wpm - 25) });
+  }, { filterTaps: true, swipe: { distance: 40, velocity: 0.2 } });
+
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
   }
@@ -108,10 +133,10 @@ export default function Reader() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col bg-background ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
+      className={`min-h-screen flex flex-col bg-background safe-x ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
       onMouseMove={() => setShowControls(true)}>
       {/* Top bar */}
-      <header className={`px-6 py-4 flex items-center justify-between transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      <header className={`px-6 py-4 safe-top flex items-center justify-between transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <Button variant="ghost" size="sm" onClick={() => navigate(-1)}><X className="w-4 h-4 mr-1" /> Exit</Button>
         <div className="text-sm text-muted-foreground truncate max-w-md">{doc.title}</div>
         <Button variant="ghost" size="sm" onClick={() => setHyperfocus(h => !h)}>
