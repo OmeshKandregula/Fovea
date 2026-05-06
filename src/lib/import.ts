@@ -6,6 +6,7 @@ import { useStore, type Document } from './store';
 import { toast } from 'sonner';
 import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, isPoorChapterSplit, type DetectionResult } from './chapters';
 import { reanchorChapters } from './chapterAnchor';
+import { detectChaptersFromText } from './textChapters';
 import { chaptersCloud, useChaptersStore } from './chaptersCloud';
 import { usePendingImports } from './pendingImports';
 import type { PdfLine } from './pdf';
@@ -94,7 +95,7 @@ export async function importDocument(userId: string, input: ImportInput): Promis
   try {
     const totalWords = doc.wordCount;
     let result: DetectionResult;
-    if (input.detect?.kind === 'epub' && input.detect.chapters.length > 0) {
+    if (input.detect?.kind === 'epub' && input.detect.chapters.length > 1) {
       result = fromOffsets(input.detect.chapters, 'epub_native');
     } else if (input.detect?.kind === 'html' && input.detect.sections.length > 0) {
       result = fromOffsets(input.detect.sections, 'html_heading');
@@ -103,12 +104,20 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     } else if (totalWords < 1500) {
       result = singleChapter(doc.title);
     } else {
-      result = splitEqual(finalText);
+      result = detectChaptersFromText(finalText) ?? splitEqual(finalText);
     }
     // Re-anchor chapter offsets against the final cleaned text so positions
     // stay accurate after whitespace normalization & boilerplate removal.
     const anchored = reanchorChapters(result.chapters, finalText);
-    const finalDetection = isPoorChapterSplit(anchored, totalWords) && totalWords >= 1500 ? splitEqual(finalText) : { ...result, chapters: anchored };
+    let finalDetection: DetectionResult = isPoorChapterSplit(anchored, totalWords) && totalWords >= 1500
+      ? (detectChaptersFromText(finalText) ?? splitEqual(finalText))
+      : { ...result, chapters: anchored };
+    // If EPUB native gave us only a couple sections but the body has clear
+    // "Part I/Chapter N" headings, prefer the text-based detection.
+    if (finalDetection.chapters.length <= 2 && totalWords >= 4000) {
+      const fromText = detectChaptersFromText(finalText);
+      if (fromText && fromText.chapters.length > finalDetection.chapters.length) finalDetection = fromText;
+    }
     const inserted = await chaptersCloud.insertDetected(userId, doc.id, finalDetection.chapters, finalDetection.method, totalWords);
     useChaptersStore.getState().set(doc.id, inserted);
     if (finalDetection.method === 'pdf_heuristic') {

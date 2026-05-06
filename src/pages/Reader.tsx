@@ -148,6 +148,29 @@ export default function Reader() {
     });
   }, [id, doc, chapters, setChapters]);
 
+  // Auto re-detect chapters from text when stored chapters are a generic
+  // equal-word "Part 1..N" split but the body actually contains "Chapter N" /
+  // "Part I" headings. Runs once per document.
+  const redetectTriedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!doc || !id || !user || chapters.length === 0) return;
+    if (redetectTriedRef.current === id) return;
+    const allGeneric = chapters.every(c => c.detectionMethod === 'pdf_split' || /^part\s+\d+$/i.test(c.title));
+    if (!allGeneric) return;
+    redetectTriedRef.current = id;
+    import('@/lib/textChapters').then(({ detectChaptersFromText }) => {
+      const result = detectChaptersFromText(doc.text);
+      if (!result || result.chapters.length <= chapters.length) return;
+      const totalWords = tokenize(doc.text).length;
+      chaptersCloud.replaceAll(user.id, id, result.chapters, result.method, totalWords)
+        .then(rows => {
+          setChapters(id, rows);
+          toast.success(`Found ${rows.length} chapters in the text.`);
+        })
+        .catch(() => {});
+    });
+  }, [id, doc, user, chapters, setChapters]);
+
   const tokens = useMemo(() => {
     if (!doc) return [];
     return chunkTokens(tokenize(doc.text), settings.chunkSize);
