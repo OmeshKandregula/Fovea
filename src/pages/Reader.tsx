@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useDrag } from '@use-gesture/react';
 import { useStore, fontSizePx, fontFamilyClass } from '@/lib/store';
 import { tokenize, chunkTokens, sentenceIndexes } from '@/lib/rsvp';
 import { WordDisplay, useRsvpPlayer } from '@/components/rsvp/WordDisplay';
+import { useWakeLock } from '@/hooks/use-pwa';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Play, Pause, X, RotateCcw, ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
