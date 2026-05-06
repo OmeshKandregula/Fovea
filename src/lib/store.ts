@@ -30,6 +30,7 @@ export type Settings = {
   chunkSize: 1 | 2 | 3;
   fontSize: 'S' | 'M' | 'L' | 'XL';
   fontFamily: 'sans' | 'serif' | 'dyslexic';
+  letterSpacing: number; // em, applied via inline style
   theme: 'light' | 'dark';
   lowStim: boolean;
   speedRamp: boolean;
