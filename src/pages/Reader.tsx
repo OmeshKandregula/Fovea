@@ -34,6 +34,15 @@ export default function Reader() {
   const sessionStart = useRef(Date.now());
   const startIndexRef = useRef(doc?.position ?? 0);
 
+  // Load chapters into local cache when reader opens
+  const chapters = useChaptersStore(s => (id ? s.byDoc[id] ?? [] : []));
+  const setChapters = useChaptersStore(s => s.set);
+  useEffect(() => {
+    if (!id || chapters.length > 0) return;
+    chaptersCloud.load(id).then(rows => { if (rows.length) setChapters(id, rows); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
   const tokens = useMemo(() => {
     if (!doc) return [];
     return chunkTokens(tokenize(doc.text), settings.chunkSize);
