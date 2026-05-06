@@ -132,8 +132,11 @@ export default function Stats() {
                   const cell = heatmap[wi * 7 + di];
                   if (!cell) return <div key={di} className="w-[18px] h-[18px]" />;
                   return (
-                    <div key={di} title={`${cell.date}: ${cell.count} words`}
-                      className="w-[18px] h-[18px] rounded transition-all"
+                    <button key={di}
+                      onClick={() => cell.count > 0 && jumpToDate(cell.date)}
+                      disabled={cell.count === 0}
+                      title={`${cell.date}: ${cell.count.toLocaleString()} words${cell.count > 0 ? ' — click for sessions' : ''}`}
+                      className={`w-[18px] h-[18px] rounded transition-all ${cell.count > 0 ? 'hover:scale-125 hover:ring-2 hover:ring-accent/40 cursor-pointer' : 'cursor-default'}`}
                       style={{
                         background: tones[cell.v],
                         border: cell.v === 4 ? '1px solid hsl(var(--accent) / 0.4)' : 'none',
