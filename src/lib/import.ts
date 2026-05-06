@@ -6,6 +6,7 @@ import { useStore, type Document } from './store';
 import { toast } from 'sonner';
 import { fromOffsets, detectPdfChapters, splitEqual, singleChapter, isPoorChapterSplit, type DetectionResult } from './chapters';
 import { reanchorChapters } from './chapterAnchor';
+import { detectChaptersFromText } from './textChapters';
 import { chaptersCloud, useChaptersStore } from './chaptersCloud';
 import { usePendingImports } from './pendingImports';
 import type { PdfLine } from './pdf';
