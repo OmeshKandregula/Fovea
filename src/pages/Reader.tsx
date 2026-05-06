@@ -40,6 +40,8 @@ export default function Reader() {
   const [showControls, setShowControls] = useState(true);
   const [showMore, setShowMore] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [sliderWpm, setSliderWpm] = useState(settings.wpm);
+  useEffect(() => { setSliderWpm(settings.wpm); }, [settings.wpm]);
   const sessionStart = useRef(Date.now());
   const startIndexRef = useRef(Math.floor((doc?.position ?? 0) / settings.chunkSize));
 
@@ -140,50 +142,50 @@ export default function Reader() {
   }, []);
 
   const skipSeconds = useCallback((dir: 1 | -1) => {
-    const chunks = Math.max(1, Math.round((settings.wpm / 60) * 10 / settings.chunkSize));
-    player.seek(player.index + dir * chunks);
-  }, [player, settings.wpm, settings.chunkSize]);
+    const chunks = Math.max(1, Math.round((settingsRef.current.wpm / 60) * 10 / settingsRef.current.chunkSize));
+    playerRef.current.seek(playerRef.current.index + dir * chunks);
+  }, []);
   const rewind10s = useCallback(() => skipSeconds(-1), [skipSeconds]);
   const forward10s = useCallback(() => skipSeconds(1), [skipSeconds]);
 
   const sentBoundaries = useMemo(() => sentenceIndexes(tokens), [tokens]);
   const jumpSentence = useCallback((dir: 1 | -1) => {
-    const cur = player.index;
+    const cur = playerRef.current.index;
     if (dir === 1) {
       const next = sentBoundaries.find(i => i > cur);
-      if (next != null) player.seek(next + 1);
+      if (next != null) playerRef.current.seek(next + 1);
     } else {
       const prev = [...sentBoundaries].reverse().find(i => i < cur - 1);
-      player.seek(prev != null ? prev + 1 : 0);
+      playerRef.current.seek(prev != null ? prev + 1 : 0);
     }
-  }, [player, sentBoundaries]);
+  }, [sentBoundaries]);
 
   // keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (e.code === 'Space') { e.preventDefault(); player.toggle(); }
+      if (e.code === 'Space') { e.preventDefault(); playerRef.current.toggle(); }
       else if (e.code === 'Escape') { if (lyricsOpen) setLyricsOpen(false); else navigate(-1); }
       else if (e.code === 'KeyR') rewind10s();
       else if (e.code === 'KeyF') setHyperfocus(h => !h);
-      else if (e.code === 'ArrowUp') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settings.wpm * 1.1)) }); }
-      else if (e.code === 'ArrowDown') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settings.wpm * 0.9)) }); }
-      else if (e.code === 'ArrowLeft') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settings.wpm * 0.9)) }); }
-      else if (e.code === 'ArrowRight') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settings.wpm * 1.1)) }); }
+      else if (e.code === 'ArrowUp') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settingsRef.current.wpm * 1.1)) }); }
+      else if (e.code === 'ArrowDown') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settingsRef.current.wpm * 0.9)) }); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settingsRef.current.wpm * 0.9)) }); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settingsRef.current.wpm * 1.1)) }); }
       else if (e.code === 'BracketRight') jumpSentence(1);
       else if (e.code === 'BracketLeft') jumpSentence(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [player, navigate, rewind10s, setSettings, settings.wpm, jumpSentence, lyricsOpen]);
+  }, [navigate, rewind10s, setSettings, jumpSentence, lyricsOpen]);
 
   // auto-hide controls
   useEffect(() => {
     if (!player.playing) { setShowControls(true); return; }
     const t = window.setTimeout(() => setShowControls(false), 1800);
     return () => window.clearTimeout(t);
-  }, [player.playing, player.index]);
+  }, [player.playing]);
 
   // Wake lock during active reading
   useWakeLock(player.playing);
@@ -213,6 +215,8 @@ export default function Reader() {
   const ttsCancelRef = useRef<(() => void) | null>(null);
   const playerRef = useRef(player);
   playerRef.current = player;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   // word mode: speak each word AFTER it shows; do not advance the visual via
   // a separate clock — the RSVP timer cadence and `synth.cancel()` keep them
@@ -327,7 +331,7 @@ export default function Reader() {
       // Only treat as a real completion if the user actually read most of the previous
       // chapter while playing. Otherwise this is a manual seek/skip — just update refs.
       const reallyCompleted =
-        !!prev && player.playing &&
+        !!prev && playerRef.current.playing &&
         wordsRead >= Math.max(50, Math.floor((prev.wordCount || 0) * 0.6));
       if (reallyCompleted && prev) {
         const secondsTaken = start ? Math.round((Date.now() - start.ts) / 1000) : 0;
@@ -346,7 +350,7 @@ export default function Reader() {
       lastChapterIdRef.current = currentChapter.id;
       chapterStartRef.current = { ts: Date.now(), wordIdx: wordIndex };
     }
-  }, [currentChapter, wordIndex, chapters, player.playing]);
+  }, [currentChapter, wordIndex, chapters]);
 
   // Detect book complete (reached end)
   useEffect(() => {
@@ -367,16 +371,16 @@ export default function Reader() {
     if (next) {
       lastChapterIdRef.current = next.id;
       chapterStartRef.current = { ts: Date.now(), wordIdx: next.startPosition };
-      player.seek(Math.floor(next.startPosition / settings.chunkSize));
+      playerRef.current.seek(Math.floor(next.startPosition / settingsRef.current.chunkSize));
     } else {
       setBookDone(true);
     }
-  }, [currentChapter, doc, chapters, player, settings.chunkSize]);
+  }, [currentChapter, doc, chapters]);
 
   const restartChapter = useCallback(() => {
     if (!currentChapter) return;
-    player.seek(Math.floor(currentChapter.startPosition / settings.chunkSize));
-  }, [currentChapter, player, settings.chunkSize]);
+    playerRef.current.seek(Math.floor(currentChapter.startPosition / settingsRef.current.chunkSize));
+  }, [currentChapter]);
 
   // Seek to an absolute word index, pre-arming chapter refs so we don't
   // misinterpret the jump as "finished previous chapter".
@@ -386,8 +390,8 @@ export default function Reader() {
       lastChapterIdRef.current = target.id;
       chapterStartRef.current = { ts: Date.now(), wordIdx: absWordIdx };
     }
-    player.seek(Math.floor(absWordIdx / settings.chunkSize));
-  }, [chapters, player, settings.chunkSize]);
+    playerRef.current.seek(Math.floor(absWordIdx / settingsRef.current.chunkSize));
+  }, [chapters]);
 
   if (!doc) {
     return <div className="min-h-screen grid place-items-center"><Button onClick={() => navigate('/library')}>Back to library</Button></div>;
@@ -532,9 +536,11 @@ export default function Reader() {
           <div className="w-px h-5 bg-foreground/[0.10]" />
           <div className="hidden sm:flex items-center gap-3">
             <span className="font-mono text-[11px] text-text-2 tracking-wider">WPM</span>
-            <Slider value={[settings.wpm]} min={100} max={1200} step={10}
-              onValueChange={([v]) => setSettings({ wpm: v })} className="w-44" />
-            <span className="font-mono text-sm text-text-1 w-11 text-right tabular-nums">{settings.wpm}</span>
+            <Slider value={[sliderWpm]} min={100} max={1200} step={10}
+              onValueChange={([v]) => setSliderWpm(v)}
+              onValueCommit={([v]) => { setSliderWpm(v); setSettings({ wpm: v }); }}
+              className="w-44" />
+            <span className="font-mono text-sm text-text-1 w-11 text-right tabular-nums">{sliderWpm}</span>
           </div>
           <div className="w-px h-5 bg-foreground/[0.10]" />
           <ReaderSettingsPanel onOpenChange={(o) => { if (o && player.playing) player.pause(); }} />
