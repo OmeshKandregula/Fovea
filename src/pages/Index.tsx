@@ -1,5 +1,3 @@
-import { AppShell } from '@/components/AppShell';
 import Home from './Home';
-
-const Index = () => <AppShell><Home /></AppShell>;
+const Index = () => <Home />;
 export default Index;
