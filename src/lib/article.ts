@@ -1,4 +1,4 @@
-// Article / Substack URL importer using Mozilla Readability + corsproxy.io
+// Article / Substack URL importer using Mozilla Readability
 import { Readability } from '@mozilla/readability';
 
 export interface ArticleResult {
@@ -19,13 +19,32 @@ const SUBSTACK_STRIP = [
   '[class*="subscribe" i]', '[class*="share" i]', '[class*="cta" i]',
 ];
 
+// Ordered list of CORS proxy templates. {URL} is replaced with the encoded target.
+const PROXY_TEMPLATES = [
+  (u: string) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+  (u: string) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  (u: string) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+];
+
+async function fetchViaProxy(url: string): Promise<string> {
+  let lastErr: unknown;
+  for (const makeUrl of PROXY_TEMPLATES) {
+    try {
+      const res = await fetch(makeUrl(url), { signal: AbortSignal.timeout(12000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (text.length < 200) throw new Error('Response too short');
+      return text;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw new Error(`All proxies failed. Last error: ${lastErr instanceof Error ? lastErr.message : lastErr}`);
+}
+
 export async function extractArticle(url: string): Promise<ArticleResult> {
   const u = new URL(url);
-  const proxied = `https://corsproxy.io/?${encodeURIComponent(url)}`;
-  const html = await fetch(proxied).then(r => {
-    if (!r.ok) throw new Error(`Failed to fetch (${r.status})`);
-    return r.text();
-  });
+  const html = await fetchViaProxy(url);
 
   const doc = new DOMParser().parseFromString(html, 'text/html');
   // Make relative URLs absolute (Readability needs this)
@@ -33,7 +52,7 @@ export async function extractArticle(url: string): Promise<ArticleResult> {
   base.href = url;
   doc.head.prepend(base);
 
-  const isSubstack = /substack\.com$/.test(u.hostname) || doc.querySelector('meta[content*="Substack" i]');
+  const isSubstack = /substack\.com$/.test(u.hostname) || !!doc.querySelector('meta[content*="Substack" i]');
   if (isSubstack) {
     SUBSTACK_STRIP.forEach(sel => doc.querySelectorAll(sel).forEach(el => el.remove()));
   }
@@ -60,6 +79,8 @@ export async function extractArticle(url: string): Promise<ArticleResult> {
     runningWords += t.split(/\s+/).filter(Boolean).length;
   });
   const text = blocks.join('\n\n').replace(/\s+\n/g, '\n');
+
+  if (!text.trim()) throw new Error('Article extracted but no readable text was found.');
 
   return {
     title: parsed.title || u.hostname,
