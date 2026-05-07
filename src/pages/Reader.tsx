@@ -123,6 +123,8 @@ export default function Reader() {
     externalDrive: settings.voiceover && settings.voiceMode === 'sentence', // TTS drives index in sentence mode
   });
 
+  const wordIndex = player.index * settings.chunkSize;
+
   // persist position throttled — local + cloud
   useEffect(() => {
     if (!doc) return;
@@ -405,8 +407,7 @@ export default function Reader() {
     else if (sy === 1) setSettings({ wpm: Math.max(100, settings.wpm - 25) });
   }, { filterTaps: true, swipe: { distance: 40, velocity: 0.2 } });
 
-  // Chapter awareness
-  const wordIndex = player.index * settings.chunkSize;
+  // Chapter awareness (wordIndex hoisted above to avoid TDZ in earlier effects)
 
   // Always work from a position-sorted copy so currentChapter is never wrong
   // due to cloud/store returning chapters in a non-sequential order.
