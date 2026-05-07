@@ -2,7 +2,7 @@
 // into view. Click any word to seek (stays in lyrics). The Reader's bottom
 // control bar remains visible on top of this overlay so all transport
 // controls work identically to RSVP mode.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Token } from '@/lib/rsvp';
 import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
 
@@ -25,7 +25,59 @@ interface Props {
 
 const SENTENCE_END = /[.!?]["')\]]?$/;
 
-export function LyricsView({
+// ── Per-word component ────────────────────────────────────────────────────────
+// Memoized so only the 2 words that change state per tick re-render
+// (the newly-active word and the word that just became past).
+interface WordTokenProps {
+  token: Token;
+  absIdx: number;
+  isActive: boolean;
+  isPast: boolean;
+  chapter: Chapter | undefined;
+  isSentenceEnd: boolean;
+  isRangeStart: boolean;
+  onSeek: (idx: number) => void;
+  activeRef: React.RefObject<HTMLSpanElement | null>;
+}
+const WordToken = memo(function WordToken({
+  token, absIdx, isActive, isPast, chapter, isSentenceEnd, isRangeStart, onSeek, activeRef,
+}: WordTokenProps) {
+  return (
+    <span>
+      {chapter && !isRangeStart && (
+        <span className="block mt-10 mb-6 font-mono text-[10px] tracking-[0.3em] uppercase text-accent border-t border-hairline pt-5">
+          Ch {chapterLabel(chapter)} · {chapter.title}
+        </span>
+      )}
+      <span
+        ref={isActive ? activeRef : undefined}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          onSeek(absIdx);
+        }}
+        className={[
+          'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
+          isActive ? 'font-medium' : isPast ? 'text-text-2' : 'text-text-3',
+        ].join(' ')}
+        style={isActive ? {
+          color: 'hsl(var(--accent))',
+          textShadow: '0 0 18px hsl(var(--accent) / 0.45)',
+        } : undefined}>
+        {token.word}
+      </span>
+      {token.paragraphBreak ? (
+        <span className="block my-5 mx-auto h-px w-16 bg-foreground/[0.08]" aria-hidden />
+      ) : isSentenceEnd ? (
+        <span className="text-text-3/50">  </span>
+      ) : (
+        ' '
+      )}
+    </span>
+  );
+});
+
+// ── LyricsView ────────────────────────────────────────────────────────────────
+export const LyricsView = memo(function LyricsView({
   tokens, currentIndex, chapters, chunkSize, currentChapter,
   onSeekChunk,
 }: Props) {
@@ -56,7 +108,15 @@ export function LyricsView({
     activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [currentIndex, scope]);
 
-  const visibleTokens = tokens.slice(range.from, range.to);
+  const handleSeek = useCallback((idx: number) => {
+    userScrollingUntil.current = 0;
+    onSeekChunk(idx, false);
+  }, [onSeekChunk]);
+
+  const visibleTokens = useMemo(
+    () => tokens.slice(range.from, range.to),
+    [tokens, range],
+  );
 
   return (
     <div
@@ -95,47 +155,23 @@ export function LyricsView({
         <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display text-justify">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;
-            const isActive = absIdx === currentIndex;
-            const isPast = absIdx < currentIndex;
-            const chapter = scope === 'whole' ? chapterStartChunks.get(absIdx) : undefined;
-            const isSentenceEnd = SENTENCE_END.test(t.word);
-
             return (
-              <span key={absIdx}>
-                {chapter && absIdx !== range.from && (
-                  <span className="block mt-10 mb-6 font-mono text-[10px] tracking-[0.3em] uppercase text-accent border-t border-hairline pt-5">
-                    Ch {chapterLabel(chapter)} · {chapter.title}
-                  </span>
-                )}
-                <span
-                  ref={isActive ? activeRef : undefined}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    userScrollingUntil.current = 0;
-                    onSeekChunk(absIdx, false);
-                  }}
-                  className={[
-                    'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
-                    isActive ? 'font-medium' : isPast ? 'text-text-2' : 'text-text-3',
-                  ].join(' ')}
-                  style={isActive ? {
-                    color: 'hsl(var(--accent))',
-                    textShadow: '0 0 18px hsl(var(--accent) / 0.45)',
-                  } : undefined}>
-                  {t.word}
-                </span>
-                {t.paragraphBreak ? (
-                  <span className="block my-5 mx-auto h-px w-16 bg-foreground/[0.08]" aria-hidden />
-                ) : isSentenceEnd ? (
-                  <span className="text-text-3/50">  </span>
-                ) : (
-                  ' '
-                )}
-              </span>
+              <WordToken
+                key={absIdx}
+                token={t}
+                absIdx={absIdx}
+                isActive={absIdx === currentIndex}
+                isPast={absIdx < currentIndex}
+                chapter={scope === 'whole' ? chapterStartChunks.get(absIdx) : undefined}
+                isSentenceEnd={SENTENCE_END.test(t.word)}
+                isRangeStart={absIdx === range.from}
+                onSeek={handleSeek}
+                activeRef={activeRef}
+              />
             );
           })}
         </div>
       </div>
     </div>
   );
-}
+});

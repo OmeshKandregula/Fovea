@@ -102,7 +102,10 @@ export default function Reader() {
   const tokens = useMemo(() => {
     if (!doc) return [];
     return chunkTokens(tokenize(doc.text), settings.chunkSize);
-  }, [doc, settings.chunkSize]);
+  // doc.text/chunkSize are the only fields that affect tokenization;
+  // using doc as dep would retokenize every 600ms when updatePosition fires.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.text, settings.chunkSize]);
 
   const player = useRsvpPlayer({
     tokens,
@@ -232,12 +235,23 @@ export default function Reader() {
   // the highlighted word always matches the spoken word.
   useEffect(() => {
     if (!settings.voiceover || !player.playing || settings.voiceMode !== 'sentence') return;
-    // sentence start <= player.index
-    let start = 0;
-    for (const i of sentBoundaries) { if (i < player.index) start = i + 1; else break; }
+    // Binary search: last sentBoundary < player.index → sentence start
+    let lo = 0, hi = sentBoundaries.length - 1, start = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (sentBoundaries[mid] < player.index) { start = sentBoundaries[mid] + 1; lo = mid + 1; }
+      else hi = mid - 1;
+    }
     if (start === lastSentenceStart.current) return;
     lastSentenceStart.current = start;
-    const end = sentBoundaries.find(i => i >= player.index) ?? tokens.length - 1;
+    // Binary search: first sentBoundary >= player.index → sentence end
+    lo = 0; hi = sentBoundaries.length - 1;
+    let end = tokens.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (sentBoundaries[mid] >= player.index) { end = sentBoundaries[mid]; hi = mid - 1; }
+      else lo = mid + 1;
+    }
     const sliceTokens = tokens.slice(start, end + 1);
     const sentence = sliceTokens.map(t => t.word).join(' ');
     if (!sentence.trim()) return;
@@ -336,9 +350,11 @@ export default function Reader() {
   const lastChapterIdRef = useRef<string | null>(null);
   const chapterStartRef = useRef<{ ts: number; wordIdx: number } | null>(null);
 
-  // Detect chapter crossings
+  // Detect chapter crossings — only runs when currentChapter changes (at boundaries),
+  // not on every word tick. wordIndex is read from refs to avoid dep.
   useEffect(() => {
     if (!currentChapter) return;
+    const wordIndex = playerRef.current.index * settingsRef.current.chunkSize;
     if (lastChapterIdRef.current === null) {
       lastChapterIdRef.current = currentChapter.id;
       chapterStartRef.current = { ts: Date.now(), wordIdx: wordIndex };
@@ -348,8 +364,6 @@ export default function Reader() {
       const prev = sortedChapters.find(c => c.id === lastChapterIdRef.current);
       const start = chapterStartRef.current;
       const wordsRead = start ? Math.max(0, wordIndex - start.wordIdx) : 0;
-      // Only treat as a real completion if the user actually read most of the previous
-      // chapter while playing. Otherwise this is a manual seek/skip — just update refs.
       const reallyCompleted =
         !!prev && playerRef.current.playing &&
         wordsRead >= Math.max(50, Math.floor((prev.wordCount || 0) * 0.6));
@@ -361,7 +375,7 @@ export default function Reader() {
           chaptersCloud.recordSession({
             chapterId: prev.id, userId: user.id,
             startedAt: start?.ts ?? Date.now(), endedAt: Date.now(),
-            wordsRead, avgWpm: settings.wpm, completionPercentage: 100,
+            wordsRead, avgWpm: settingsRef.current.wpm, completionPercentage: 100,
           }).catch(() => {});
         }
         player.pause();
@@ -370,7 +384,8 @@ export default function Reader() {
       lastChapterIdRef.current = currentChapter.id;
       chapterStartRef.current = { ts: Date.now(), wordIdx: wordIndex };
     }
-  }, [currentChapter, wordIndex, chapters]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentChapter, chapters]);
 
   // Detect book complete (reached end)
   useEffect(() => {

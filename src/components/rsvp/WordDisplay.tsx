@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { Token } from '@/lib/rsvp';
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
  * In chunk mode (multi-word), the focal sub-word is subtly emphasised so the
  * eye still has a single landing zone even at high WPM.
  */
-export function WordDisplay({ token, fontSizeClass, fontFamilyClass, letterSpacing = -0.03, highSpeed = false }: Props) {
+export const WordDisplay = memo(function WordDisplay({ token, fontSizeClass, fontFamilyClass, letterSpacing = -0.03, highSpeed = false }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const focalRef = useRef<HTMLSpanElement>(null);
   const [shift, setShift] = useState(0);
@@ -97,7 +97,7 @@ export function WordDisplay({ token, fontSizeClass, fontFamilyClass, letterSpaci
       </div>
     </div>
   );
-}
+});
 
 interface PlayerProps {
   tokens: Token[];
@@ -122,19 +122,13 @@ export function useRsvpPlayer({ tokens, initialIndex = 0, wpm, speedRamp, extern
   const startedAtRef = useRef<number>(Date.now());
   const timerRef = useRef<number | null>(null);
 
-  const effectiveWpm = useCallback(() => {
-    if (!speedRamp || !playing) return wpm;
-    const elapsed = (Date.now() - startedAtRef.current) / 1000;
-    if (elapsed >= 30) return wpm;
-    return wpm * (0.7 + 0.3 * (elapsed / 30));
-  }, [wpm, speedRamp, playing]);
-
   useEffect(() => {
     if (!playing || externalDrive) { if (timerRef.current) window.clearTimeout(timerRef.current); return; }
     if (index >= tokens.length) { setPlaying(false); return; }
     const tok = tokens[index];
-    const base = 60000 / effectiveWpm();
-    const delay = base * tok.weight;
+    const elapsed = (Date.now() - startedAtRef.current) / 1000;
+    const ewpm = (speedRamp && elapsed < 30) ? wpm * (0.7 + 0.3 * (elapsed / 30)) : wpm;
+    const delay = (60000 / ewpm) * tok.weight;
     timerRef.current = window.setTimeout(() => {
       if (tok.paragraphBreak) {
         setShowBreak(true);
@@ -143,7 +137,7 @@ export function useRsvpPlayer({ tokens, initialIndex = 0, wpm, speedRamp, extern
       setIndex(i => i + 1);
     }, delay);
     return () => { if (timerRef.current) window.clearTimeout(timerRef.current); };
-  }, [index, playing, tokens, effectiveWpm, externalDrive]);
+  }, [index, playing, tokens, wpm, speedRamp, externalDrive]);
 
   const play = useCallback(() => { startedAtRef.current = Date.now(); setPlaying(true); }, []);
   const pause = useCallback(() => setPlaying(false), []);
