@@ -123,6 +123,8 @@ export default function Reader() {
     externalDrive: settings.voiceover && settings.voiceMode === 'sentence', // TTS drives index in sentence mode
   });
 
+  const wordIndex = player.index * settings.chunkSize;
+
   // persist position throttled — local + cloud
   useEffect(() => {
     if (!doc) return;
