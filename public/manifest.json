@@ -1,6 +1,6 @@
 {
-  "name": "FocusFlow — Speed Reading for ADHD",
-  "short_name": "FocusFlow",
+  "name": "Fovea — Speed Reading for ADHD",
+  "short_name": "Fovea",
   "description": "RSVP speed reading built for ADHD brains.",
   "start_url": "/?source=pwa",
   "scope": "/",

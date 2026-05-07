@@ -56,7 +56,7 @@ export default function Settings() {
 
       <Card className="p-6 space-y-3">
         <h3 className="font-semibold">Install</h3>
-        <p className="text-sm text-muted-foreground">Add FocusFlow to your home screen for full-screen, distraction-free reading.</p>
+        <p className="text-sm text-muted-foreground">Add Fovea to your home screen for full-screen, distraction-free reading.</p>
         <InstallButton />
       </Card>
 

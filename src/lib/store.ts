@@ -119,7 +119,17 @@ export const useStore = create<State>()(
       },
       setSettings: (s) => set((state) => ({ settings: { ...state.settings, ...s } })),
     }),
-    { name: 'focusflow-store' }
+    {
+      name: 'fovea-store',
+      // Migrate data from the old FocusFlow store key on first run
+      onRehydrateStorage: () => (state) => {
+        if (state) return;
+        try {
+          const old = localStorage.getItem('focusflow-store');
+          if (old) { localStorage.setItem('fovea-store', old); localStorage.removeItem('focusflow-store'); }
+        } catch { /* ignore */ }
+      },
+    }
   )
 );
 

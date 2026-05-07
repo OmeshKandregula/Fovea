@@ -86,7 +86,7 @@ export default function Auth() {
       {/* Right: form */}
       <div className="grid place-items-center px-6 md:px-20 py-12">
         <div className="w-full max-w-md animate-fade-up">
-          <div className="font-mono text-[11px] text-accent tracking-[0.3em] uppercase mb-10">FocusFlow</div>
+          <div className="font-mono text-[11px] text-accent tracking-[0.3em] uppercase mb-10">Fovea</div>
           <h1 className="font-display text-4xl md:text-[56px] font-normal leading-[1.0] m-0" style={{ letterSpacing: '-0.03em' }}>
             Read more. <em className="italic font-medium text-accent">Actually</em> finish things.
           </h1>

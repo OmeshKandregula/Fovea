@@ -32,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="fixed inset-0 flex bg-background text-foreground safe-x">
       {/* Side rail */}
       <aside className="hidden md:flex flex-col items-center gap-1 w-[84px] h-full border-r border-hairline bg-bg-2 py-6 relative z-10">
-        <Link to="/" aria-label="FocusFlow"
+        <Link to="/" aria-label="Fovea"
           className="w-9 h-9 rounded-lg mb-6 grid place-items-center border border-hairline-2"
           style={{ background: 'linear-gradient(160deg, hsl(240 13% 13%), hsl(240 14% 5%))' }}>
           <span className="block w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_12px_hsl(var(--accent)/0.5),0_0_4px_hsl(var(--accent)/0.6)]" />
