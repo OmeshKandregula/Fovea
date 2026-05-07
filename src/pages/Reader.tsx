@@ -42,6 +42,8 @@ export default function Reader() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [sliderWpm, setSliderWpm] = useState(settings.wpm);
   useEffect(() => { setSliderWpm(settings.wpm); }, [settings.wpm]);
+  const [sliderVolume, setSliderVolume] = useState(settings.voiceVolume);
+  useEffect(() => { setSliderVolume(settings.voiceVolume); }, [settings.voiceVolume]);
   const sessionStart = useRef(Date.now());
   const startIndexRef = useRef(Math.floor((doc?.position ?? 0) / settings.chunkSize));
 
@@ -529,8 +531,10 @@ export default function Reader() {
         )}
       </div>
 
-      {/* Audiobook-style scrubber: chapter in RSVP mode, whole-book in lyrics mode */}
-      <div className={`absolute bottom-28 left-0 right-0 px-6 transition-opacity duration-300 z-50 ${showControls || lyricsOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+      {/* Audiobook-style scrubber: keep clickable even when controls are hidden
+          so tapping the scrubber area while playing works without having to
+          first move the mouse. Footer keeps pointer-events-none when hidden. */}
+      <div className={`absolute bottom-28 left-0 right-0 px-6 transition-opacity duration-300 z-50 ${showControls || lyricsOpen ? 'opacity-100' : 'opacity-0'}`}>
         {lyricsOpen ? (
           <BookScrubber chapters={sortedChapters} totalWords={doc.wordCount} wordIndex={wordIndex} wpm={settings.wpm} onSeek={seekToWord} />
         ) : currentChapter ? (
@@ -567,13 +571,23 @@ export default function Reader() {
           </div>
           <div className="w-px h-5 bg-foreground/[0.10]" />
           <ReaderSettingsPanel onOpenChange={(o) => { if (o && player.playing) player.pause(); }} />
-          <Button
-            variant="ghost" size="icon"
-            onClick={() => setSettings({ voiceover: !settings.voiceover })}
-            title="Voiceover"
-            className={settings.voiceover ? 'text-accent' : 'text-text-2'}>
-            {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost" size="icon"
+              onClick={() => setSettings({ voiceover: !settings.voiceover })}
+              title={settings.voiceover ? 'Disable voiceover' : 'Enable voiceover'}
+              className={settings.voiceover ? 'text-accent' : 'text-text-2 hover:text-text-1'}>
+              {settings.voiceover ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </Button>
+            {settings.voiceover && (
+              <Slider
+                value={[sliderVolume]} min={0} max={1} step={0.05}
+                onValueChange={([v]) => setSliderVolume(v)}
+                onValueCommit={([v]) => { setSliderVolume(v); setSettings({ voiceVolume: v }); }}
+                className="w-20 hidden sm:block"
+              />
+            )}
+          </div>
           <Button variant="ghost" size="icon" onClick={forward10s} title="Forward 10s" className="text-text-2 hover:text-text-1 relative">
             <RotateCcw className="w-4 h-4 scale-x-[-1]" />
             <span className="absolute -bottom-0.5 right-0 text-[8px] font-mono text-text-3">10</span>

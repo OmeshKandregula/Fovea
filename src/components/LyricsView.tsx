@@ -109,7 +109,11 @@ export function LyricsView({
                 )}
                 <span
                   ref={isActive ? activeRef : undefined}
-                  onClick={() => onSeekChunk(absIdx, false)}
+                  onClick={() => {
+                    // Re-enable auto-scroll so the view follows the clicked word
+                    userScrollingUntil.current = 0;
+                    onSeekChunk(absIdx, false);
+                  }}
                   className={[
                     'cursor-pointer transition-colors duration-200 hover:text-text-1 hover:bg-accent/10 rounded px-0.5',
                     isActive ? 'font-medium' : isPast ? 'text-text-2' : 'text-text-3',
