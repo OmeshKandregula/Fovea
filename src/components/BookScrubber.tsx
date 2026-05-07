@@ -45,13 +45,13 @@ export const BookScrubber = memo(function BookScrubber({ chapters, totalWords, w
 
   useEffect(() => {
     if (!dragging) return;
-    const onMove = (e: MouseEvent) => seekFromEvent(e.clientX);
+    const onMove = (e: PointerEvent) => seekFromEvent(e.clientX);
     const onUp = () => setDragging(false);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
     };
   }, [dragging, seekFromEvent]);
 
@@ -82,16 +82,18 @@ export const BookScrubber = memo(function BookScrubber({ chapters, totalWords, w
       <div
         ref={trackRef}
         className="relative h-6 flex items-center cursor-pointer group"
-        // Stop propagation so Reader's useDrag doesn't intercept clicks as taps
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => { setDragging(true); seekFromEvent(e.clientX); }}
-        onMouseMove={(e) => {
-          const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-          setHover(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          setDragging(true);
+          seekFromEvent(e.clientX);
         }}
-        onMouseLeave={() => setHover(null)}
-        onTouchStart={(e) => { e.stopPropagation(); const t = e.touches[0]; if (t) seekFromEvent(t.clientX); }}
-        onTouchMove={(e) => { e.stopPropagation(); const t = e.touches[0]; if (t) seekFromEvent(t.clientX); }}>
+        onPointerMove={(e) => {
+          if (!dragging) {
+            const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+            setHover(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
+          }
+        }}
+        onPointerLeave={() => setHover(null)}>
         <div className="absolute inset-x-0 h-[3px] rounded-full bg-foreground/[0.08] overflow-hidden">
           {/* No CSS transition — keeps bar in sync with the time display */}
           <div
@@ -113,7 +115,7 @@ export const BookScrubber = memo(function BookScrubber({ chapters, totalWords, w
           );
         })}
         <div
-          className="absolute w-3 h-3 rounded-full transition-transform group-hover:scale-110"
+          className="absolute w-3 h-3 rounded-full transition-transform group-hover:scale-110 pointer-events-none"
           style={{
             left: `${displayPct}%`,
             transform: 'translateX(-50%)',

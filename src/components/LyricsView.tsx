@@ -92,7 +92,7 @@ export function LyricsView({
         className="h-full overflow-y-auto px-6 pt-20 pb-56"
         onWheel={() => { userScrollingUntil.current = Date.now() + 2500; }}
         onTouchMove={() => { userScrollingUntil.current = Date.now() + 2500; }}>
-        <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display">
+        <div className="max-w-3xl mx-auto leading-[2.1] text-[20px] font-display text-justify">
           {visibleTokens.map((t, i) => {
             const absIdx = range.from + i;
             const isActive = absIdx === currentIndex;
@@ -109,8 +109,8 @@ export function LyricsView({
                 )}
                 <span
                   ref={isActive ? activeRef : undefined}
-                  onClick={() => {
-                    // Re-enable auto-scroll so the view follows the clicked word
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
                     userScrollingUntil.current = 0;
                     onSeekChunk(absIdx, false);
                   }}

@@ -213,6 +213,7 @@ export default function Reader() {
   const speakSentence = useSentenceSpeaker(ttsOpts, settings.wpm);
   const lastSentenceStart = useRef(-1);
   const ttsCancelRef = useRef<(() => void) | null>(null);
+  const ttsGenRef = useRef(0);
   const playerRef = useRef(player);
   playerRef.current = player;
   const settingsRef = useRef(settings);
@@ -248,9 +249,11 @@ export default function Reader() {
 
     if (ttsCancelRef.current) ttsCancelRef.current();
     const sentenceEnd = end; // capture token index of last word in sentence
+    const gen = ++ttsGenRef.current; // generation tag: if cancelled, onEnd is a no-op
     ttsCancelRef.current = speakSentence(
       sentence,
       (charIndex) => {
+        if (ttsGenRef.current !== gen) return;
         let idx = 0;
         for (let i = 0; i < offsets.length; i++) {
           if (offsets[i] <= charIndex) idx = i; else break;
@@ -260,7 +263,8 @@ export default function Reader() {
         if (target !== cur) playerRef.current.seek(target);
       },
       () => {
-        // sentence finished — advance past it so the next effect tick speaks the next sentence
+        // Don't advance if this utterance was cancelled (e.g. user paused)
+        if (ttsGenRef.current !== gen) return;
         const cur = playerRef.current.index;
         if (cur <= sentenceEnd) playerRef.current.seek(sentenceEnd + 1);
       },
@@ -270,6 +274,7 @@ export default function Reader() {
   // stop speech on pause / unmount / toggle off
   useEffect(() => {
     if (!player.playing || !settings.voiceover) {
+      ttsGenRef.current++; // invalidate any pending onEnd before cancelling
       cancelSpeech();
       ttsCancelRef.current = null;
       lastSentenceStart.current = -1;
@@ -566,9 +571,8 @@ export default function Reader() {
             {settings.voiceover && (
               <Slider
                 value={[sliderVolume]} min={0} max={1} step={0.05}
-                onValueChange={([v]) => setSliderVolume(v)}
-                onValueCommit={([v]) => { setSliderVolume(v); setSettings({ voiceVolume: v }); }}
-                className="w-20 hidden sm:block"
+                onValueChange={([v]) => { setSliderVolume(v); setSettings({ voiceVolume: v }); }}
+                className="w-20"
               />
             )}
           </div>

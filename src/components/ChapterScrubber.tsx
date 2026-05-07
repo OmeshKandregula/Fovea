@@ -1,4 +1,3 @@
-// Audiobook-style scrubber for the current chapter.
 import { memo, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { type Chapter, chapterLabel } from '@/lib/chaptersCloud';
 
@@ -18,7 +17,6 @@ function fmt(seconds: number) {
 
 export const ChapterScrubber = memo(function ChapterScrubber({ chapter, wordIndex, wpm, onSeek }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
-  // Use refs so seekFromEvent never goes stale without needing to re-create
   const onSeekRef = useRef(onSeek);
   onSeekRef.current = onSeek;
   const chapterRef = useRef(chapter);
@@ -37,7 +35,6 @@ export const ChapterScrubber = memo(function ChapterScrubber({ chapter, wordInde
     return { total, elapsedWords, pct, totalSec, elapsedSec };
   }, [chapter, wordIndex, wpm]);
 
-  // Stable function — always reads fresh chapter/onSeek via refs
   const seekFromEvent = useCallback((clientX: number) => {
     const ch = chapterRef.current;
     if (!ch || !trackRef.current) return;
@@ -47,15 +44,16 @@ export const ChapterScrubber = memo(function ChapterScrubber({ chapter, wordInde
     onSeekRef.current(target);
   }, []);
 
+  // Use pointer events so drag works across mouse, touch, and pen
   useEffect(() => {
     if (!dragging) return;
-    const onMove = (e: MouseEvent) => seekFromEvent(e.clientX);
+    const onMove = (e: PointerEvent) => seekFromEvent(e.clientX);
     const onUp = () => setDragging(false);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
     };
   }, [dragging, seekFromEvent]);
 
@@ -74,19 +72,21 @@ export const ChapterScrubber = memo(function ChapterScrubber({ chapter, wordInde
       <div
         ref={trackRef}
         className="relative h-6 flex items-center cursor-pointer group"
-        // Stop propagation so the Reader's useDrag gesture handler doesn't
-        // intercept this click as a tap (toggle play/pause)
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => { setDragging(true); seekFromEvent(e.clientX); }}
-        onMouseMove={(e) => {
-          const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-          setHover(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
+        // onPointerDown handles seek + gesture blocking in one event,
+        // avoiding the mousedown-suppression issue when pointerdown fires first
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          setDragging(true);
+          seekFromEvent(e.clientX);
         }}
-        onMouseLeave={() => setHover(null)}
-        onTouchStart={(e) => { e.stopPropagation(); const t = e.touches[0]; if (t) seekFromEvent(t.clientX); }}
-        onTouchMove={(e) => { e.stopPropagation(); const t = e.touches[0]; if (t) seekFromEvent(t.clientX); }}>
+        onPointerMove={(e) => {
+          if (!dragging) {
+            const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+            setHover(Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
+          }
+        }}
+        onPointerLeave={() => setHover(null)}>
         <div className="absolute inset-x-0 h-[3px] rounded-full bg-foreground/[0.08] overflow-hidden">
-          {/* No CSS transition — bar must stay in sync with the time display */}
           <div
             className="h-full"
             style={{
@@ -103,7 +103,7 @@ export const ChapterScrubber = memo(function ChapterScrubber({ chapter, wordInde
           )}
         </div>
         <div
-          className="absolute w-3 h-3 rounded-full transition-transform group-hover:scale-110"
+          className="absolute w-3 h-3 rounded-full transition-transform group-hover:scale-110 pointer-events-none"
           style={{
             left: `${data.pct * 100}%`,
             transform: 'translateX(-50%)',
