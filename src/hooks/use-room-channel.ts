@@ -60,13 +60,13 @@ export function useRoomChannel(
       .on('presence', { event: 'sync' }, () => setMembers(dedup()))
       .on('presence', { event: 'join' }, ({ newPresences }) => {
         setMembers(dedup());
-        (newPresences as RoomMember[]).forEach(m => {
+        (newPresences as unknown as RoomMember[]).forEach(m => {
           if (m.user_id !== userId) callbacksRef.current?.onJoin?.(m);
         });
       })
       .on('presence', { event: 'leave' }, ({ leftPresences }) => {
         setMembers(dedup());
-        (leftPresences as RoomMember[]).forEach(m => {
+        (leftPresences as unknown as RoomMember[]).forEach(m => {
           if (m.user_id !== userId) callbacksRef.current?.onLeave?.(m);
         });
       })
