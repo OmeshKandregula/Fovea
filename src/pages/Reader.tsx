@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useDrag } from '@use-gesture/react';
 import { useStore, fontSizePx, fontFamilyClass } from '@/lib/store';
 import { tokenize, chunkTokens, sentenceIndexes } from '@/lib/rsvp';
@@ -21,11 +21,16 @@ import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
 import { chaptersCloud, chapterLabel, useChaptersStore, type Chapter } from '@/lib/chaptersCloud';
+import { useRoomChannel } from '@/hooks/use-room-channel';
+import { Confetti } from '@/components/Confetti';
+import { toast } from 'sonner';
 
 const EMPTY_CHAPTERS: Chapter[] = [];
 
 export default function Reader() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const roomCode = searchParams.get('room')?.toUpperCase() ?? null;
   const navigate = useNavigate();
   const { user } = useAuth();
   const doc = useStore(s => s.documents.find(d => d.id === id));
@@ -38,6 +43,9 @@ export default function Reader() {
   const [showControls, setShowControls] = useState(true);
   const [showMore, setShowMore] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [confettiActive, setConfettiActive] = useState(false);
+  const streakShownRef = useRef(false);
+  const streak = useStore(s => s.streak);
   const [sliderWpm, setSliderWpm] = useState(settings.wpm);
   useEffect(() => { setSliderWpm(settings.wpm); }, [settings.wpm]);
   const [sliderVolume, setSliderVolume] = useState(settings.voiceVolume);
@@ -221,6 +229,85 @@ export default function Reader() {
   playerRef.current = player;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  // ── Room presence ──────────────────────────────────────────────────────────
+  const roomUserName = user?.email?.split('@')[0] ?? 'Reader';
+  const { members: roomMembers, trackUpdate: trackRoom } = useRoomChannel(
+    roomCode, user?.id ?? '', roomUserName,
+    {
+      onJoin: (m) => toast(`👋 ${m.name} joined the room`, { duration: 3000 }),
+      onLeave: (m) => toast(`${m.name} left the room`, { duration: 2000 }),
+    },
+  );
+  const roomPartners = roomMembers.filter(m => m.user_id !== (user?.id ?? ''));
+
+  // Broadcast play/pause + progress every ~5s and on play/pause toggle
+  const lastRoomTrackRef = useRef(0);
+  useEffect(() => {
+    if (!roomCode || !doc) return;
+    const now = Date.now();
+    const pct = Math.min(1, wordIndex / Math.max(1, doc.wordCount));
+    // Always broadcast on play/pause; throttle progress updates to every 5s
+    if (player.playing || now - lastRoomTrackRef.current > 5000) {
+      lastRoomTrackRef.current = now;
+      trackRoom({ reading: player.playing, doc_id: doc.id, doc_title: doc.title, progress: pct });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.playing, Math.floor(wordIndex / 200)]); // update every ~200 words
+
+  // Notify when a partner starts/pauses reading the same book
+  const prevPartnerReadingRef = useRef<Record<string, boolean>>({});
+  useEffect(() => {
+    roomPartners.forEach(m => {
+      const was = prevPartnerReadingRef.current[m.user_id];
+      if (was === false && m.reading && m.doc_id === doc?.id) {
+        toast(`📖 ${m.name} is reading this book with you`, { duration: 3500 });
+      }
+      prevPartnerReadingRef.current[m.user_id] = m.reading;
+    });
+  }, [roomPartners, doc?.id]);
+
+  // ── Streak celebration ─────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!player.playing || streakShownRef.current) return;
+    const wordsRead = (player.index - startIndexRef.current) * settings.chunkSize;
+    if (wordsRead < 80) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const todayWordsBefore = streak.history[today] ?? 0;
+    if (todayWordsBefore < 50) {
+      // First meaningful read of the day — celebrate streak
+      streakShownRef.current = true;
+      const newCount = streak.count + (streak.lastReadDate !== today ? 1 : 0);
+      const milestones = [7, 14, 30, 60, 100, 365];
+      const isMilestone = milestones.includes(newCount);
+      if (isMilestone) {
+        setConfettiActive(true);
+        setTimeout(() => setConfettiActive(false), 4500);
+        toast.custom(() => (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-hairline"
+            style={{ background: 'hsl(var(--surface))', boxShadow: 'var(--shadow-soft)' }}>
+            <span className="text-2xl">🔥</span>
+            <div>
+              <div className="font-display font-medium text-text-1">{newCount}-day streak!</div>
+              <div className="text-[12px] text-text-3">Keep the momentum going.</div>
+            </div>
+          </div>
+        ), { duration: 5000 });
+      } else if (newCount > 1) {
+        toast.custom(() => (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-2xl border border-hairline"
+            style={{ background: 'hsl(var(--surface))', boxShadow: 'var(--shadow-soft)' }}>
+            <span className="text-xl">🔥</span>
+            <div>
+              <div className="font-display font-medium text-text-1">{newCount} days in a row</div>
+              <div className="text-[12px] text-text-3">Streak secured for today.</div>
+            </div>
+          </div>
+        ), { duration: 3500 });
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.playing, Math.floor((player.index - startIndexRef.current) / 40)]);
 
   // word mode: speak each word AFTER it shows; do not advance the visual via
   // a separate clock — the RSVP timer cadence and `synth.cancel()` keep them
@@ -447,6 +534,7 @@ export default function Reader() {
     <div
       className={`min-h-screen flex flex-col bg-background safe-x relative overflow-hidden ${hyperfocus ? 'fixed inset-0 z-50' : ''}`}
       onMouseMove={() => setShowControls(true)}>
+      <Confetti active={confettiActive} />
       {/* Spotlight */}
       <div aria-hidden className="absolute inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(60% 40% at 50% 50%, rgba(255,255,255,0.025) 0%, transparent 60%)' }} />
@@ -534,6 +622,34 @@ export default function Reader() {
           </div>
         )}
       </div>
+
+      {/* Partner badge — shown above scrubber when in a room */}
+      {roomCode && roomPartners.length > 0 && (
+        <div className={`absolute bottom-[9.5rem] left-0 right-0 px-6 flex justify-center gap-2 transition-opacity duration-300 z-50 ${showControls || lyricsOpen ? 'opacity-100' : 'opacity-0'}`}>
+          {roomPartners.map(p => {
+            const samebook = p.doc_id === doc?.id;
+            return (
+              <div key={p.user_id}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-hairline backdrop-blur-md text-[11px] font-mono"
+                style={{ background: 'hsl(var(--surface) / 0.85)', boxShadow: 'var(--shadow-soft)' }}>
+                <div className="relative">
+                  <div className="w-1.5 h-1.5 rounded-full"
+                    style={{ background: p.reading ? 'hsl(var(--accent))' : 'hsl(var(--text-3))' }} />
+                  {p.reading && (
+                    <div className="absolute inset-0 w-1.5 h-1.5 rounded-full animate-ping"
+                      style={{ background: 'hsl(var(--accent))' }} />
+                  )}
+                </div>
+                <span className="text-text-2">{p.name}</span>
+                {samebook && p.progress != null && (
+                  <span className="text-accent font-medium">{Math.round(p.progress * 100)}%</span>
+                )}
+                {!p.reading && <span className="text-text-3">· paused</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Audiobook-style scrubber: keep clickable even when controls are hidden
           so tapping the scrubber area while playing works without having to
