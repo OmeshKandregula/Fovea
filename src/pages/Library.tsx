@@ -108,6 +108,15 @@ export default function Library() {
       navigate(`/read/${doc.id}`);
     } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2500); throw e; }
   });
+  // Single upload button: route the picked file to the right importer.
+  const onAnyFile = (file: File) => {
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.pdf') || file.type === 'application/pdf') return onPdfFile(file);
+    if (name.endsWith('.epub') || file.type === 'application/epub+zip') return onEpubFile(file);
+    if (name.endsWith('.txt') || file.type === 'text/plain') return onTxtFile(file);
+    toast.error('Unsupported file type. Upload a PDF, EPUB, or .txt file.');
+  };
+
   const onUrlImport = () => guard('url', async () => {
     if (!url.trim()) return;
     const pid = crypto.randomUUID();
@@ -176,9 +185,12 @@ export default function Library() {
 
       {/* Import row */}
       <div className="flex flex-wrap items-center gap-2 mb-5">
-        <FileBtn label=".txt" busy={busy === 'txt'} accept=".txt,text/plain" onFile={onTxtFile} />
-        <FileBtn label="PDF" busy={busy === 'pdf'} accept="application/pdf,.pdf" onFile={onPdfFile} />
-        <FileBtn label="EPUB" busy={busy === 'epub'} accept=".epub,application/epub+zip" onFile={onEpubFile} />
+        <FileBtn
+          label="Upload file"
+          busy={busy === 'txt' || busy === 'pdf' || busy === 'epub'}
+          accept=".txt,.pdf,.epub,text/plain,application/pdf,application/epub+zip"
+          onFile={onAnyFile}
+        />
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button disabled={!!busy} className="rounded-full" style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
@@ -386,7 +398,8 @@ function ArticleRow({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; w
 function FileBtn({ label, accept, onFile, busy }: { label: string; accept: string; onFile: (f: File) => void; busy: boolean }) {
   return (
     <label>
-      <input type="file" accept={accept} hidden disabled={busy} onChange={e => e.target.files && onFile(e.target.files[0])} />
+      <input type="file" accept={accept} hidden disabled={busy}
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f); }} />
       <Button variant="outline" asChild disabled={busy} className="rounded-full border-hairline-2">
         <span>{busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}{label}</span>
       </Button>
