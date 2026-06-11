@@ -124,17 +124,35 @@ export default function Reader() {
   });
 
   const wordIndex = player.index * settings.chunkSize;
+  const docId = doc?.id;
 
-  // persist position throttled — local + cloud
+  // If the document arrives after mount (cloud hydration finishing), apply its
+  // saved position once — useState only captures initialIndex at mount, and
+  // without this the position persister below would overwrite the saved spot with 0.
+  const appliedInitialRef = useRef(false);
   useEffect(() => {
-    if (!doc) return;
+    if (!doc || tokens.length === 0 || appliedInitialRef.current) return;
+    appliedInitialRef.current = true;
+    const target = Math.min(Math.floor(doc.position / settings.chunkSize), Math.max(0, tokens.length - 1));
+    if (target > 0 && player.index === 0) {
+      player.seek(target);
+      startIndexRef.current = target;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docId, tokens.length]);
+
+  // persist position throttled — local + cloud. Depend on doc id, NOT the doc
+  // object: updatePosition replaces the doc (new lastReadAt) on every write, so
+  // a `doc` dep re-arms this timer forever — a 600ms local+network write loop.
+  useEffect(() => {
+    if (!docId) return;
     const t = window.setTimeout(() => {
       const wordPos = player.index * settings.chunkSize;
-      updatePosition(doc.id, wordPos);
-      cloud.updatePosition(doc.id, wordPos).catch(() => {});
+      updatePosition(docId, wordPos);
+      cloud.updatePosition(docId, wordPos).catch(() => {});
     }, 600);
     return () => window.clearTimeout(t);
-  }, [player.index, doc, updatePosition]);
+  }, [player.index, docId, settings.chunkSize, updatePosition]);
 
   // record session on unmount — local + cloud
   useEffect(() => () => {
@@ -184,8 +202,8 @@ export default function Reader() {
       else if (e.code === 'KeyF') setHyperfocus(h => !h);
       else if (e.code === 'ArrowUp') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settingsRef.current.wpm * 1.1)) }); }
       else if (e.code === 'ArrowDown') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settingsRef.current.wpm * 0.9)) }); }
-      else if (e.code === 'ArrowLeft') { e.preventDefault(); setSettings({ wpm: Math.max(100, Math.round(settingsRef.current.wpm * 0.9)) }); }
-      else if (e.code === 'ArrowRight') { e.preventDefault(); setSettings({ wpm: Math.min(1200, Math.round(settingsRef.current.wpm * 1.1)) }); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); if (!playerRef.current.playing) playerRef.current.step(-1); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); if (!playerRef.current.playing) playerRef.current.step(1); }
       else if (e.code === 'BracketRight') jumpSentence(1);
       else if (e.code === 'BracketLeft') jumpSentence(-1);
     };
@@ -244,14 +262,16 @@ export default function Reader() {
   const roomPartners = roomMembers.filter(m => m.user_id !== (user?.id ?? ''));
 
   // Broadcast play/pause + progress every ~5s and on play/pause toggle
-  const lastRoomTrackRef = useRef(0);
+  const lastRoomTrackRef = useRef({ playing: false, at: 0 });
   useEffect(() => {
     if (!roomCode || !doc) return;
     const now = Date.now();
     const pct = Math.min(1, wordIndex / Math.max(1, doc.wordCount));
-    // Always broadcast on play/pause; throttle progress updates to every 5s
-    if (player.playing || now - lastRoomTrackRef.current > 5000) {
-      lastRoomTrackRef.current = now;
+    // Always broadcast play/pause transitions (a pause inside the throttle
+    // window must still go out, or partners see "reading" forever); throttle
+    // progress-only updates to every 5s.
+    if (player.playing !== lastRoomTrackRef.current.playing || now - lastRoomTrackRef.current.at > 5000) {
+      lastRoomTrackRef.current = { playing: player.playing, at: now };
       trackRoom({ reading: player.playing, doc_id: doc.id, doc_title: doc.title, progress: pct });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

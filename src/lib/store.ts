@@ -67,6 +67,16 @@ type State = {
 };
 
 
+// Migrate data from the old FocusFlow store key BEFORE the store is created —
+// persist hydrates synchronously on create, so a key copied after hydration
+// never loads and gets overwritten by the first set().
+try {
+  if (!localStorage.getItem('fovea-store')) {
+    const old = localStorage.getItem('focusflow-store');
+    if (old) { localStorage.setItem('fovea-store', old); localStorage.removeItem('focusflow-store'); }
+  }
+} catch { /* ignore */ }
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
@@ -119,17 +129,7 @@ export const useStore = create<State>()(
       },
       setSettings: (s) => set((state) => ({ settings: { ...state.settings, ...s } })),
     }),
-    {
-      name: 'fovea-store',
-      // Migrate data from the old FocusFlow store key on first run
-      onRehydrateStorage: () => (state) => {
-        if (state) return;
-        try {
-          const old = localStorage.getItem('focusflow-store');
-          if (old) { localStorage.setItem('fovea-store', old); localStorage.removeItem('focusflow-store'); }
-        } catch { /* ignore */ }
-      },
-    }
+    { name: 'fovea-store' }
   )
 );
 
