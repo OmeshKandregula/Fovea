@@ -45,10 +45,15 @@ export default function Stats() {
   const weeks = 19;
   const heatmap = useMemo(() => {
     const today = new Date();
-    const out: { date: string; v: number; count: number }[] = [];
+    const out: ({ date: string; v: number; count: number } | null)[] = [];
     const max = Math.max(1, ...Object.values(streak.history));
-    for (let i = weeks * 7 - 1; i >= 0; i--) {
-      const d = new Date(today); d.setDate(today.getDate() - i);
+    // Align columns to Mon–Sun weeks so the M/W/F row labels are accurate;
+    // the last column is the current week, padded with empty cells.
+    const start = new Date(today);
+    start.setDate(today.getDate() - ((today.getDay() + 6) % 7) - (weeks - 1) * 7);
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      if (d > today) { out.push(null); continue; }
       const key = d.toISOString().slice(0, 10);
       const count = streak.history[key] ?? 0;
       const v = count === 0 ? 0 : Math.min(4, Math.ceil((count / max) * 4));
