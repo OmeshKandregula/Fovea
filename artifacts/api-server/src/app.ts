@@ -34,8 +34,8 @@ app.use(cors({
   credentials: true,
   origin: (origin, cb) => cb(null, true), // allow any origin; auth is enforced by Clerk session
 }));
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
 // Resolve publishable key from host (supports multi-domain / custom domains)
 app.use(
