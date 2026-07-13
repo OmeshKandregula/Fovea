@@ -1,9 +1,5 @@
-// Shared Supabase Realtime presence hook for body-doubling rooms.
-// Handles deduplication (same user reconnecting creates two entries),
-// stable joined_at, and merged state updates without recreating channels.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import type { RealtimeChannel } from '@supabase/supabase-js';
+// WebSocket-based presence hook for body-doubling rooms.
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type RoomMember = {
   user_id: string;
@@ -12,7 +8,7 @@ export type RoomMember = {
   joined_at: number;
   doc_id?: string;
   doc_title?: string;
-  progress?: number; // 0-1 fraction through document
+  progress?: number;
 };
 
 export function useRoomChannel(
@@ -25,8 +21,7 @@ export function useRoomChannel(
   },
 ) {
   const [members, setMembers] = useState<RoomMember[]>([]);
-  const channelRef = useRef<RealtimeChannel | null>(null);
-  // Accumulate our own tracked state so each update is a full replacement
+  const wsRef = useRef<WebSocket | null>(null);
   const presenceRef = useRef<RoomMember>({
     user_id: userId,
     name: userName,
@@ -38,55 +33,53 @@ export function useRoomChannel(
 
   useEffect(() => {
     if (!code || !userId) return;
-    presenceRef.current = { user_id: userId, name: userName, reading: false, joined_at: 0 };
-
-    const channel = supabase.channel(`room:${code}`, {
-      config: { presence: { key: userId } },
-    });
-    channelRef.current = channel;
-
-    const dedup = (): RoomMember[] => {
-      const state = channel.presenceState<RoomMember>();
-      // presenceState returns { [key]: RoomMember[] } — take the most recent per user_id
-      const byUser = new Map<string, RoomMember>();
-      (Object.values(state) as RoomMember[][]).flat().forEach(m => {
-        const cur = byUser.get(m.user_id);
-        if (!cur || m.joined_at > cur.joined_at) byUser.set(m.user_id, m);
-      });
-      return [...byUser.values()].sort((a, b) => a.joined_at - b.joined_at);
+    presenceRef.current = {
+      user_id: userId,
+      name: userName,
+      reading: false,
+      joined_at: Date.now(),
     };
 
-    channel
-      .on('presence', { event: 'sync' }, () => setMembers(dedup()))
-      .on('presence', { event: 'join' }, ({ newPresences }) => {
-        setMembers(dedup());
-        (newPresences as unknown as RoomMember[]).forEach(m => {
-          if (m.user_id !== userId) callbacksRef.current?.onJoin?.(m);
-        });
-      })
-      .on('presence', { event: 'leave' }, ({ leftPresences }) => {
-        setMembers(dedup());
-        (leftPresences as unknown as RoomMember[]).forEach(m => {
-          if (m.user_id !== userId) callbacksRef.current?.onLeave?.(m);
-        });
-      })
-      .subscribe(async status => {
-        if (status === 'SUBSCRIBED') {
-          presenceRef.current.joined_at = Date.now();
-          await channel.track(presenceRef.current);
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${window.location.host}/api/__ws/rooms/${code}`);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "join", ...presenceRef.current }));
+    };
+
+    ws.onmessage = (e) => {
+      try {
+        const msg = JSON.parse(e.data as string);
+        if (msg.type === "state") {
+          setMembers(msg.members as RoomMember[]);
+        } else if (msg.type === "join" && msg.user_id !== userId) {
+          callbacksRef.current?.onJoin?.(msg as RoomMember);
+        } else if (msg.type === "leave" && msg.user_id !== userId) {
+          callbacksRef.current?.onLeave?.(msg as RoomMember);
         }
-      });
+      } catch {
+        // ignore malformed frames
+      }
+    };
+
+    ws.onerror = (e) => console.warn("[room-ws] error", e);
 
     return () => {
-      channel.unsubscribe();
-      channelRef.current = null;
+      ws.close();
+      wsRef.current = null;
     };
   }, [code, userId, userName]);
 
-  const trackUpdate = useCallback(async (patch: Partial<Omit<RoomMember, 'user_id' | 'name' | 'joined_at'>>) => {
-    presenceRef.current = { ...presenceRef.current, ...patch };
-    await channelRef.current?.track(presenceRef.current);
-  }, []);
+  const trackUpdate = useCallback(
+    async (patch: Partial<Omit<RoomMember, "user_id" | "name" | "joined_at">>) => {
+      presenceRef.current = { ...presenceRef.current, ...patch };
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "update", ...presenceRef.current }));
+      }
+    },
+    [],
+  );
 
   return { members, trackUpdate };
 }

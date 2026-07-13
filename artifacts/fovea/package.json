@@ -42,7 +42,7 @@
     "@replit/vite-plugin-cartographer": "catalog:",
     "@replit/vite-plugin-dev-banner": "catalog:",
     "@replit/vite-plugin-runtime-error-modal": "catalog:",
-    "@supabase/supabase-js": "^2.105.3",
+
     "@tailwindcss/typography": "^0.5.15",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-query": "catalog:",
@@ -77,5 +77,9 @@
     "vite": "catalog:",
     "zod": "catalog:",
     "zustand": "^5.0.13"
+  },
+  "dependencies": {
+    "@clerk/react": "^6.12.2",
+    "@clerk/themes": "^2.4.57"
   }
 }

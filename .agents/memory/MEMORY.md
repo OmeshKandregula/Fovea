@@ -1,0 +1,1 @@
+- [Fovea migration](fovea-migration.md) — Clerk/Postgres/GCS/OpenAI replacing Supabase; key pitfall: never use @clerk/react/internal in frontend (breaks React hooks).

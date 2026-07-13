@@ -1,7 +1,6 @@
 // Post-session: TL;DR summary + 3-question comprehension quiz.
-// Caches results in Supabase so re-runs are free.
 import { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, Sparkles, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
@@ -29,12 +28,13 @@ export function SessionEndCard({ documentId, text, cachedSummary, cachedQuiz, on
   useEffect(() => {
     if (!settings.showSummary || summary) return;
     setBusy('summary');
-    supabase.functions.invoke('summarize', { body: { text } })
-      .then(async ({ data, error }) => {
-        if (error) throw error;
+    api.post('/ai/summarize', { text })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Summary failed');
+        const data = await res.json();
         if (data?.summary) {
           setSummary(data.summary);
-          await supabase.from('documents').update({ summary: data.summary } as any).eq('id', documentId);
+          await api.patch(`/documents/${documentId}`, { summary: data.summary });
         }
       })
       .catch((e) => toast.error(e.message ?? 'Summary failed'))
@@ -45,11 +45,12 @@ export function SessionEndCard({ documentId, text, cachedSummary, cachedQuiz, on
   const generateQuiz = async () => {
     setBusy('quiz');
     try {
-      const { data, error } = await supabase.functions.invoke('quiz', { body: { text } });
-      if (error) throw error;
+      const res = await api.post('/ai/quiz', { text });
+      if (!res.ok) throw new Error('Quiz failed');
+      const data = await res.json();
       if (data?.questions?.length) {
         setQuiz(data.questions);
-        await supabase.from('documents').update({ quiz: data } as any).eq('id', documentId);
+        await api.patch(`/documents/${documentId}`, { quiz: data });
       }
     } catch (e: any) { toast.error(e.message ?? 'Quiz failed'); }
     finally { setBusy(null); }

@@ -8,7 +8,7 @@ import { extractEpub } from '@/lib/epub';
 import { cleanBookTitle } from '@/lib/titleClean';
 import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
-import { supabase } from '@/integrations/supabase/client';
+import { uploadFile, api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -79,12 +79,9 @@ export default function Library() {
       const { text, lines } = await extractPdf(buf);
       if (!text.trim()) throw new Error('No selectable text found in PDF.');
       updatePending(pid, { stage: 'uploading', progress: 30, message: 'Uploading to your library…' });
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);
-      const path = `${user!.id}/${crypto.randomUUID()}-${safeName}`;
-      const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/pdf' });
-      if (up.error) throw up.error;
+      const storagePath = await uploadFile(file, 'application/pdf').catch(() => undefined);
       const doc = await importDocument(user!.id, {
-        title: baseTitle, text, format: 'pdf', storagePath: path,
+        title: baseTitle, text, format: 'pdf', storagePath,
         detect: { kind: 'pdf', lines }, pendingId: pid,
       });
       navigate(`/read/${doc.id}`);
@@ -97,12 +94,9 @@ export default function Library() {
     try {
       const ep = await extractEpub(file);
       updatePending(pid, { stage: 'uploading', progress: 32, title: ep.title || baseTitle, message: 'Uploading…' });
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);
-      const path = `${user!.id}/${crypto.randomUUID()}-${safeName}`;
-      const up = await supabase.storage.from('documents').upload(path, file, { contentType: 'application/epub+zip' });
-      if (up.error) throw up.error;
+      const storagePath = await uploadFile(file, 'application/epub+zip').catch(() => undefined);
       const doc = await importDocument(user!.id, {
-        title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath: path, coverUrl: ep.coverDataUrl,
+        title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath, coverUrl: ep.coverDataUrl,
         detect: { kind: 'epub', chapters: ep.chapters }, pendingId: pid,
       });
       navigate(`/read/${doc.id}`);
@@ -135,7 +129,7 @@ export default function Library() {
 
   const handleDelete = async (id: string, storagePath?: string) => {
     await cloud.deleteDocument(id);
-    if (storagePath) await supabase.storage.from('documents').remove([storagePath]);
+    if (storagePath) await api.delete(`/storage/files?path=${encodeURIComponent(storagePath)}`).catch(() => {});
     useStore.setState(s => ({ documents: s.documents.filter(d => d.id !== id) }));
   };
 
@@ -143,8 +137,8 @@ export default function Library() {
     const t = newTitle.trim();
     if (!t) return;
     useStore.setState(s => ({ documents: s.documents.map(d => d.id === id ? { ...d, title: t } : d) }));
-    const { error } = await supabase.from('documents').update({ title: t }).eq('id', id);
-    if (error) { toast.error('Could not rename'); return; }
+    const res = await api.patch(`/documents/${id}`, { title: t });
+    if (!res.ok) { toast.error('Could not rename'); return; }
     toast.success('Title updated');
   };
 
