@@ -97,37 +97,41 @@ const clerkAppearance = {
 
 // ── Auth pages ──────────────────────────────────────────────────────────────
 
-function SignInPage() {
+function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen grid md:grid-cols-2 bg-background text-foreground">
+    <div className="h-screen grid md:grid-cols-[1fr_420px] bg-background text-foreground overflow-hidden">
       <EditorialPanel />
-      <div className="grid place-items-center px-6 md:px-16 py-12">
-        <div className="w-full max-w-md">
-          <SignIn
-            routing="path"
-            path={`${basePath}/sign-in`}
-            signUpUrl={`${basePath}/sign-up`}
-          />
-        </div>
+      <div
+        className="flex flex-col items-center justify-center overflow-y-auto py-8"
+        style={{ background: "hsl(240 12% 6%)", borderLeft: "1px solid hsl(240 5% 14%)" }}
+      >
+        {children}
       </div>
     </div>
   );
 }
 
+function SignInPage() {
+  return (
+    <AuthLayout>
+      <SignIn
+        routing="path"
+        path={`${basePath}/sign-in`}
+        signUpUrl={`${basePath}/sign-up`}
+      />
+    </AuthLayout>
+  );
+}
+
 function SignUpPage() {
   return (
-    <div className="min-h-screen grid md:grid-cols-2 bg-background text-foreground">
-      <EditorialPanel />
-      <div className="grid place-items-center px-6 md:px-16 py-12">
-        <div className="w-full max-w-md">
-          <SignUp
-            routing="path"
-            path={`${basePath}/sign-up`}
-            signInUrl={`${basePath}/sign-in`}
-          />
-        </div>
-      </div>
-    </div>
+    <AuthLayout>
+      <SignUp
+        routing="path"
+        path={`${basePath}/sign-up`}
+        signInUrl={`${basePath}/sign-in`}
+      />
+    </AuthLayout>
   );
 }
 
