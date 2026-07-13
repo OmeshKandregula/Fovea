@@ -17,7 +17,7 @@ export default function Settings() {
   const { signOut } = useClerk();
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-2xl px-8 py-8">
       <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
 
       <Card className="p-6 space-y-5">
