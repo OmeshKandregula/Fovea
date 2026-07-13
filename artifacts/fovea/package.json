@@ -42,7 +42,6 @@
     "@replit/vite-plugin-cartographer": "catalog:",
     "@replit/vite-plugin-dev-banner": "catalog:",
     "@replit/vite-plugin-runtime-error-modal": "catalog:",
-
     "@tailwindcss/typography": "^0.5.15",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-query": "catalog:",
@@ -80,6 +79,7 @@
   },
   "dependencies": {
     "@clerk/react": "^6.12.2",
+    "@clerk/shared": "^4.25.2",
     "@clerk/themes": "^2.4.57"
   }
 }
