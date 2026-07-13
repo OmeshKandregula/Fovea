@@ -1,0 +1,11 @@
+{
+  "buildCommand": "pnpm --filter @workspace/fovea run build",
+  "outputDirectory": "artifacts/fovea/dist/public",
+  "installCommand": "pnpm install",
+  "framework": null,
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "env": {
+    "PORT": "3000",
+    "BASE_PATH": "/"
+  }
+}

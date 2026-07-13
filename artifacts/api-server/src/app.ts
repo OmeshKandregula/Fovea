@@ -30,7 +30,10 @@ app.use(
 // Clerk proxy — MUST be before body parsers
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
-app.use(cors({ credentials: true, origin: true }));
+app.use(cors({
+  credentials: true,
+  origin: (origin, cb) => cb(null, true), // allow any origin; auth is enforced by Clerk session
+}));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 

@@ -1,5 +1,6 @@
 // Thin fetch wrapper pointing to the API server at /api
-const BASE = "/api";
+// VITE_API_BASE_URL lets Vercel (or any external host) point at the Replit backend
+const BASE = `${import.meta.env.VITE_API_BASE_URL ?? ""}/api`;
 
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = {};
