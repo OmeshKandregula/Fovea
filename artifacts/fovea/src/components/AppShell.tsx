@@ -33,7 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Side rail */}
       <aside className="hidden md:flex flex-col items-center gap-1 w-[84px] h-full border-r border-hairline bg-bg-2 py-6 relative z-10">
         <Link to="/" aria-label="Fovea"
-          className="w-9 h-9 rounded-lg mb-6 grid place-items-center border border-hairline-2"
+          className="w-9 h-9 rounded-lg mb-6 grid place-items-center border border-hairline-2 outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
           style={{ background: 'linear-gradient(160deg, hsl(240 13% 13%), hsl(240 14% 5%))' }}>
           <span className="block w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_12px_hsl(var(--accent)/0.5),0_0_4px_hsl(var(--accent)/0.6)]" />
         </Link>
@@ -42,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           return (
             <Link key={to} to={to} title={label}
               className={cn(
-                'relative w-12 h-12 grid place-items-center rounded-[10px] transition-colors',
+                'relative w-12 h-12 grid place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent/50',
                 active ? 'text-text-1' : 'text-text-2 hover:text-text-1'
               )}>
               {active && <span className="absolute -left-3 top-3.5 bottom-3.5 w-0.5 rounded bg-accent shadow-[0_0_8px_hsl(var(--accent)/0.4)]" />}
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
         <div className="flex-1" />
         <Link to="/settings" title="Settings" className={cn(
-          'w-12 h-12 grid place-items-center transition-colors',
+          'w-12 h-12 grid place-items-center rounded-[10px] transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent/50',
           pathname === '/settings' ? 'text-text-1' : 'text-text-2 hover:text-text-1'
         )}>
           <SettingsIcon className="w-5 h-5" strokeWidth={1.4} />
