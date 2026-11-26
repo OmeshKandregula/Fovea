@@ -1,16 +1,39 @@
-import { useUser, useClerk } from "@clerk/react";
+import { useSyncExternalStore } from "react";
+import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
-export type AuthUser = { id: string; email: string | undefined };
+export type AuthUser = { id: string; email: string | undefined; name: string | undefined };
+
+type AuthState = { user: AuthUser | null; loading: boolean };
+
+// One shared listener for the whole app. The state object only changes when Firebase
+// reports a new user, so `user` stays referentially stable between renders.
+let state: AuthState = { user: null, loading: auth !== null };
+const listeners = new Set<() => void>();
+
+if (auth) {
+  onAuthStateChanged(auth, (u) => {
+    state = {
+      user: u
+        ? { id: u.uid, email: u.email ?? undefined, name: u.displayName ?? undefined }
+        : null,
+      loading: false,
+    };
+    listeners.forEach((l) => l());
+  });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function useAuth() {
-  const { user, isLoaded } = useUser();
-  const authUser: AuthUser | null = user
-    ? { id: user.id, email: user.primaryEmailAddress?.emailAddress }
-    : null;
-  return { user: authUser, loading: !isLoaded };
+  return useSyncExternalStore(subscribe, () => state);
 }
 
 export function useSignOut() {
-  const { signOut } = useClerk();
-  return { signOut: () => signOut() };
+  return { signOut: () => (auth ? firebaseSignOut(auth) : Promise.resolve()) };
 }

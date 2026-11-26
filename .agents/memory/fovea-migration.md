@@ -1,23 +1,23 @@
 ---
 name: Fovea Supabase → Replit migration
-description: Architecture decisions for the Fovea speed-reader app after replacing Supabase with Clerk + Replit PostgreSQL + Object Storage + OpenAI.
+description: Architecture decisions for the Fovea speed-reader app after replacing Supabase with Firebase Auth + Replit PostgreSQL + Object Storage + OpenAI.
 ---
 
 # Fovea migration decisions
 
 **Why:** Supabase removed; all services replaced with Replit-native equivalents.
 
-## Auth — Clerk
-- Use `import.meta.env.VITE_CLERK_PUBLISHABLE_KEY` directly in ClerkProvider. Do NOT use `publishableKeyFromHost` from `@clerk/react/internal` — it creates a second React instance and breaks all Clerk hooks.
-- ClerkProvider must live inside BrowserRouter; use `ClerkProviderWithRoutes` component that calls `useNavigate()`.
-- Add `@clerk/react` and `@clerk/shared` to vite dedupe list (`resolve.dedupe`).
-- Add `@layer theme, base, clerk, components, utilities;` before `@import 'tailwindcss'` in index.css.
-- Use `tailwindcss({ optimize: false })` in vite config (required for Clerk themes in prod).
-- `VITE_CLERK_PROXY_URL` is intentionally empty in dev; populated automatically in prod.
-- Server-side: use `@clerk/express` with `clerkMiddleware()` + `getAuth(req)` for userId extraction.
+## Auth — Firebase Auth (replaced Clerk; do NOT reintroduce Clerk)
+- Frontend is hosted on Vercel, API on Replit, so auth must work cross-origin: no cookies.
+- Frontend: `src/lib/firebase.ts` reads VITE_FIREBASE_API_KEY / AUTH_DOMAIN / PROJECT_ID / APP_ID.
+  Google sign-in uses `signInWithPopup` (redirect flow loops on non-Firebase domains).
+- `src/hooks/use-auth.ts` exposes `useAuth()` / `useSignOut()`; `src/lib/api.ts` sends
+  `Authorization: Bearer <Firebase ID token>` on every request.
+- Server: `middlewares/requireAuth.ts` verifies the token via `lib/firebaseAuth.ts`
+  (google-auth-library + Google's public certs). Needs env `FIREBASE_PROJECT_ID` only.
 
 ## Database — Replit PostgreSQL
-- All user_id columns are TEXT (Clerk IDs), not UUID.
+- All user_id columns are TEXT (Firebase UIDs; older rows hold Clerk IDs), not UUID.
 - Pool created with `pg` directly (no ORM).
 - Tables: documents, reading_sessions, streak_history, profiles, chapters, chapter_sessions.
 
@@ -32,10 +32,10 @@ description: Architecture decisions for the Fovea speed-reader app after replaci
 
 ## API structure
 - api-server at `/api`, fovea at `/`; browser fetches `/api/...` same-origin.
-- Cookie-based auth (no Bearer tokens).
+- Bearer-token auth (Firebase ID token), no cookies.
 - WebSocket rooms at `/api/__ws/rooms/:code` — native `ws` package on the HTTP server.
 
 ## How to apply
-- Any future Clerk auth changes: update `clerkMiddleware` options in api-server/src/app.ts.
+- Any future auth changes: see requireAuth.ts and lib/firebaseAuth.ts in api-server.
 - Any new DB tables: add via `executeSql`, add user_id TEXT column.
-- Never re-import `@clerk/react/internal` in frontend code.
+

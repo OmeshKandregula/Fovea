@@ -5,10 +5,6 @@ import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
-// Vite only exposes VITE_-prefixed vars to the browser. Hosts like Vercel may have the
-// key saved as CLERK_PUBLISHABLE_KEY, so fall back to it (publishable keys are public).
-process.env.VITE_CLERK_PUBLISHABLE_KEY ||= process.env.CLERK_PUBLISHABLE_KEY;
-
 // PORT and BASE_PATH are only needed for the dev server; production builds don't start a server.
 const port = Number(process.env.PORT ?? 3000);
 const basePath = process.env.BASE_PATH ?? '/';
@@ -43,7 +39,7 @@ export default defineConfig({
         'attached_assets',
       ),
     },
-    dedupe: ['react', 'react-dom', '@clerk/react', '@clerk/shared'],
+    dedupe: ['react', 'react-dom'],
   },
   root: path.resolve(import.meta.dirname),
   build: {

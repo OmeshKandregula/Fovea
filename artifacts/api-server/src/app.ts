@@ -1,13 +1,6 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
-import { clerkMiddleware } from "@clerk/express";
-import { publishableKeyFromHost } from "@clerk/shared/keys";
-import {
-  CLERK_PROXY_PATH,
-  clerkProxyMiddleware,
-  getClerkProxyHost,
-} from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
@@ -27,25 +20,12 @@ app.use(
   }),
 );
 
-// Clerk proxy — MUST be before body parsers
-app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-
+// Any origin may call the API; requireAuth checks the Firebase ID token on each request.
 app.use(cors({
-  credentials: true,
-  origin: (origin, cb) => cb(null, true), // allow any origin; auth is enforced by Clerk session
+  origin: (origin, cb) => cb(null, true),
 }));
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
-
-// Resolve publishable key from host (supports multi-domain / custom domains)
-app.use(
-  clerkMiddleware((req) => ({
-    publishableKey: publishableKeyFromHost(
-      getClerkProxyHost(req) ?? "",
-      process.env.CLERK_PUBLISHABLE_KEY,
-    ),
-  })),
-);
 
 app.use("/api", router);
 

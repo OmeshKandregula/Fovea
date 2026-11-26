@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   BrowserRouter,
@@ -5,20 +6,15 @@ import {
   Route,
   Routes,
   useLocation,
-  useNavigate,
 } from "react-router-dom";
-import {
-  ClerkProvider,
-  SignIn,
-  SignUp,
-  useUser,
-} from "@clerk/react";
-import { dark } from "@clerk/themes";
+import { signInWithPopup } from "firebase/auth";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/AppShell";
 import { useCloudHydrate } from "@/lib/cloud";
+import { auth, firebaseConfigured, googleProvider } from "@/lib/firebase";
+import { useAuth } from "@/hooks/use-auth";
 import Index from "./pages/Index.tsx";
 import Library from "./pages/Library.tsx";
 import Reader from "./pages/Reader.tsx";
@@ -29,80 +25,16 @@ import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
 
-const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
-
-// REQUIRED — empty in dev (intentional), auto-set in prod. Do NOT gate on NODE_ENV.
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL as string | undefined;
-
 const basePath = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 
-function stripBase(path: string): string {
-  return basePath && path.startsWith(basePath)
-    ? path.slice(basePath.length) || "/"
-    : path;
-}
-
-const clerkAppearance = {
-  baseTheme: dark,
-  cssLayerName: "clerk",
-  options: {
-    logoPlacement: "inside" as const,
-    logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
-  },
-  variables: {
-    colorPrimary: "hsl(38 90% 55%)",
-    colorForeground: "hsl(240 10% 88%)",
-    colorMutedForeground: "hsl(240 5% 52%)",
-    colorDanger: "hsl(0 72% 51%)",
-    colorBackground: "hsl(240 17% 4%)",
-    colorInput: "hsl(240 12% 11%)",
-    colorInputForeground: "hsl(240 10% 88%)",
-    colorNeutral: "hsl(240 5% 30%)",
-    fontFamily: "'Inter', system-ui, sans-serif",
-    borderRadius: "0.5rem",
-  },
-  elements: {
-    rootBox: "w-full flex justify-center",
-    cardBox:
-      "bg-[hsl(240_12%_8%)] rounded-xl w-[440px] max-w-full overflow-hidden shadow-2xl border border-[hsl(240_5%_18%)]",
-    card: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-[hsl(240_10%_88%)]",
-    headerSubtitle: "text-[hsl(240_5%_52%)]",
-    socialButtonsBlockButtonText: "text-[hsl(240_10%_88%)]",
-    formFieldLabel: "text-[hsl(240_5%_60%)]",
-    footerActionLink: "text-[hsl(38_90%_55%)]",
-    footerActionText: "text-[hsl(240_5%_52%)]",
-    dividerText: "text-[hsl(240_5%_42%)]",
-    identityPreviewEditButton: "text-[hsl(38_90%_55%)]",
-    formFieldSuccessText: "text-green-400",
-    alertText: "text-[hsl(240_10%_88%)]",
-    socialButtonsBlockButton:
-      "border-[hsl(240_5%_22%)] bg-[hsl(240_12%_11%)] hover:bg-[hsl(240_12%_16%)]",
-    formButtonPrimary:
-      "bg-[hsl(38_90%_55%)] hover:bg-[hsl(38_90%_48%)] text-black font-semibold",
-    formFieldInput:
-      "bg-[hsl(240_12%_11%)] border-[hsl(240_5%_22%)] text-[hsl(240_10%_88%)]",
-    footerAction: "!bg-transparent",
-    dividerLine: "bg-[hsl(240_5%_18%)]",
-    alert: "bg-[hsl(240_12%_11%)]",
-    otpCodeFieldInput:
-      "bg-[hsl(240_12%_11%)] border-[hsl(240_5%_22%)] text-[hsl(240_10%_88%)]",
-    formFieldRow: "",
-    main: "",
-    logoBox: "mb-1",
-  },
-};
-
-// ── Auth pages ──────────────────────────────────────────────────────────────
+// ── Auth pages ──────────────────────────────────────────────────────────────────────────────
 
 function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-screen grid md:grid-cols-[1fr_420px] bg-background text-foreground overflow-hidden">
       <EditorialPanel />
       <div
-        className="flex flex-col items-center justify-center overflow-y-auto py-8"
+        className="flex flex-col items-center justify-center overflow-y-auto py-8 px-6"
         style={{ background: "hsl(240 12% 6%)", borderLeft: "1px solid hsl(240 5% 14%)" }}
       >
         {children}
@@ -111,26 +43,91 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-function SignInPage() {
+function signInErrorMessage(code: string | undefined): string {
+  switch (code) {
+    case "auth/popup-blocked":
+      return "Your browser blocked the sign-in window. Allow popups for this site and try again.";
+    case "auth/unauthorized-domain":
+      return "This site's domain isn't authorized in Firebase yet (Authentication → Settings → Authorized domains).";
+    case "auth/operation-not-allowed":
+      return "Google sign-in isn't enabled in Firebase yet (Authentication → Sign-in method).";
+    case "auth/network-request-failed":
+      return "Couldn't reach Google. Check your connection and try again.";
+    default:
+      return "Sign-in failed. Please try again.";
+  }
+}
+
+function GoogleIcon() {
   return (
-    <AuthLayout>
-      <SignIn
-        routing="path"
-        path={`${basePath}/sign-in`}
-        signUpUrl={`${basePath}/sign-up`}
-      />
-    </AuthLayout>
+    <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
   );
 }
 
-function SignUpPage() {
+function SignInPage() {
+  const { user } = useAuth();
+  const location = useLocation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const from =
+    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/";
+
+  // Once Firebase reports a signed-in user, leave the sign-in page.
+  if (user) return <Navigate to={from} replace />;
+
+  async function continueWithGoogle() {
+    if (!auth) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // A popup (not a redirect) keeps working when the site isn't on Firebase's own
+      // domain, e.g. a .vercel.app address.
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+        setError(signInErrorMessage(code));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <AuthLayout>
-      <SignUp
-        routing="path"
-        path={`${basePath}/sign-up`}
-        signInUrl={`${basePath}/sign-in`}
-      />
+      <div className="w-full max-w-[360px]">
+        <img src={`${basePath}/logo.svg`} alt="" className="h-10 w-10 mb-6" />
+        <h1 className="font-display text-3xl mb-2" style={{ color: "hsl(240 10% 88%)" }}>
+          Sign in to Fovea
+        </h1>
+        <p className="text-sm mb-8" style={{ color: "hsl(240 5% 52%)" }}>
+          Your library, progress and streak sync across devices.
+        </p>
+        <button
+          type="button"
+          onClick={continueWithGoogle}
+          disabled={busy}
+          className="w-full flex items-center justify-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors disabled:opacity-60"
+          style={{
+            background: "hsl(240 12% 11%)",
+            border: "1px solid hsl(240 5% 22%)",
+            color: "hsl(240 10% 88%)",
+          }}
+        >
+          <GoogleIcon />
+          {busy ? "Waiting for Google…" : "Continue with Google"}
+        </button>
+        {error && (
+          <p role="alert" className="mt-4 text-sm" style={{ color: "hsl(0 72% 60%)" }}>
+            {error}
+          </p>
+        )}
+      </div>
     </AuthLayout>
   );
 }
@@ -177,14 +174,14 @@ function EditorialPanel() {
   );
 }
 
-// ── App routes ───────────────────────────────────────────────────────────────
+// ── App routes ─────────────────────────────────────────────────────────────────────────────
 
 function AppRoutes() {
-  const { user, isLoaded } = useUser();
+  const { user, loading } = useAuth();
   const location = useLocation();
   useCloudHydrate(user?.id);
 
-  if (!isLoaded) {
+  if (loading) {
     return (
       <div className="min-h-screen grid place-items-center text-muted-foreground">
         Loading…
@@ -195,7 +192,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/sign-in/*" element={<SignInPage />} />
-      <Route path="/sign-up/*" element={<SignUpPage />} />
+      <Route path="/sign-up/*" element={<Navigate to="/sign-in" replace />} />
       <Route
         path="/*"
         element={
@@ -221,30 +218,15 @@ function AppRoutes() {
   );
 }
 
-function ClerkProviderWithRoutes() {
-  const navigate = useNavigate();
-  return (
-    <ClerkProvider
-      publishableKey={clerkPubKey!}
-      proxyUrl={clerkProxyUrl}
-      appearance={clerkAppearance}
-      signInUrl={`${basePath}/sign-in`}
-      signUpUrl={`${basePath}/sign-up`}
-      routerPush={(to) => navigate(stripBase(to))}
-      routerReplace={(to) => navigate(stripBase(to), { replace: true })}
-    >
-      <AppRoutes />
-    </ClerkProvider>
-  );
-}
-
-function MissingClerkKey() {
+function MissingFirebaseConfig() {
   return (
     <div className="min-h-screen grid place-items-center p-6 text-center text-muted-foreground">
       <div>
         <p className="text-foreground font-semibold mb-2">Sign-in isn't configured</p>
         <p className="text-sm">
-          Set <code>VITE_CLERK_PUBLISHABLE_KEY</code> in this deployment's environment and redeploy.
+          Set <code>VITE_FIREBASE_API_KEY</code>, <code>VITE_FIREBASE_AUTH_DOMAIN</code>,{" "}
+          <code>VITE_FIREBASE_PROJECT_ID</code> and <code>VITE_FIREBASE_APP_ID</code> in this
+          deployment's environment and redeploy.
         </p>
       </div>
     </div>
@@ -257,7 +239,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        {clerkPubKey ? <ClerkProviderWithRoutes /> : <MissingClerkKey />}
+        {firebaseConfigured ? <AppRoutes /> : <MissingFirebaseConfig />}
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

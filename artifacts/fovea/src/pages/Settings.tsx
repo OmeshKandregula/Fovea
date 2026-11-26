@@ -5,8 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { InstallButton } from '@/components/InstallButton';
-import { useClerk } from '@clerk/react';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, useSignOut } from '@/hooks/use-auth';
 import { useVoices } from '@/hooks/use-tts';
 import { useMemo } from 'react';
 
@@ -14,7 +13,7 @@ export default function Settings() {
   const settings = useStore(s => s.settings);
   const set = useStore(s => s.setSettings);
   const { user } = useAuth();
-  const { signOut } = useClerk();
+  const { signOut } = useSignOut();
 
   return (
     <div className="space-y-6 max-w-2xl px-8 py-8">

@@ -1,17 +1,25 @@
-import { getAuth } from "@clerk/express";
 import type { Request, Response, NextFunction } from "express";
+import { verifyFirebaseToken } from "../lib/firebaseAuth";
+import { logger } from "../lib/logger";
 
 export interface AuthRequest extends Request {
   userId: string;
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) {
+// Expects "Authorization: Bearer <Firebase ID token>" from the frontend.
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const header = req.headers.authorization ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  (req as AuthRequest).userId = userId;
+  try {
+    (req as AuthRequest).userId = await verifyFirebaseToken(token);
+  } catch (err) {
+    logger.warn({ err }, "Rejected auth token");
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
   next();
 }

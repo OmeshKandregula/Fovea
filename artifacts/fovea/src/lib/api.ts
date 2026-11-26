@@ -1,14 +1,14 @@
+import { auth } from "./firebase";
+
 // Thin fetch wrapper pointing to the API server at /api
 // VITE_API_BASE_URL lets Vercel (or any external host) point at the Replit backend
 export const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 const BASE = `${API_ORIGIN}/api`;
 
-// The Clerk session cookie only lives on the frontend's domain, so a cross-origin API
-// (e.g. Vercel frontend -> Replit backend) never sees it. Send the session token as a
-// Bearer header instead; clerkMiddleware accepts either.
+// Send the Firebase ID token so the API (which may be on another domain) knows the user.
 async function authHeader(): Promise<Record<string, string>> {
   try {
-    const token = await (window as any).Clerk?.session?.getToken();
+    const token = await auth?.currentUser?.getIdToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   } catch {
     return {};
