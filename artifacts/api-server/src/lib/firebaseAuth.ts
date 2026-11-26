@@ -20,8 +20,8 @@ async function getCerts(): Promise<Record<string, string>> {
 
 /** Verifies a Firebase ID token and returns the user's Firebase UID. Throws if invalid. */
 export async function verifyFirebaseToken(token: string): Promise<string> {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  if (!projectId) throw new Error("FIREBASE_PROJECT_ID is not set");
+  // Public project ID of the "Fovea" Firebase project; must match the frontend config.
+  const projectId = process.env.FIREBASE_PROJECT_ID || "fovea-14243";
 
   const ticket = await client.verifySignedJwtWithCertsAsync(
     token,

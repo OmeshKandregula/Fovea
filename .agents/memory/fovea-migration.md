@@ -9,12 +9,15 @@ description: Architecture decisions for the Fovea speed-reader app after replaci
 
 ## Auth — Firebase Auth (replaced Clerk; do NOT reintroduce Clerk)
 - Frontend is hosted on Vercel, API on Replit, so auth must work cross-origin: no cookies.
-- Frontend: `src/lib/firebase.ts` reads VITE_FIREBASE_API_KEY / AUTH_DOMAIN / PROJECT_ID / APP_ID.
+- Firebase project: `fovea-14243`. Its public web config is hard-coded in
+  `src/lib/firebase.ts` (VITE_FIREBASE_* env vars override).
   Google sign-in uses `signInWithPopup` (redirect flow loops on non-Firebase domains).
 - `src/hooks/use-auth.ts` exposes `useAuth()` / `useSignOut()`; `src/lib/api.ts` sends
   `Authorization: Bearer <Firebase ID token>` on every request.
 - Server: `middlewares/requireAuth.ts` verifies the token via `lib/firebaseAuth.ts`
-  (google-auth-library + Google's public certs). Needs env `FIREBASE_PROJECT_ID` only.
+  (google-auth-library + Google's public certs). Project ID defaults to fovea-14243
+  (env `FIREBASE_PROJECT_ID` overrides). Each new frontend domain must be added in
+  Firebase → Authentication → Settings → Authorized domains.
 
 ## Database — Replit PostgreSQL
 - All user_id columns are TEXT (Firebase UIDs; older rows hold Clerk IDs), not UUID.
