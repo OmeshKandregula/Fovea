@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+/// <reference lib="es2022" />
 // Fetches a public web page for Fovea's article importer, so the browser doesn't have
 // to rely on third-party CORS proxies. Runs as a Vercel serverless function.
 
