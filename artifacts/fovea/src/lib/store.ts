@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { localDayKey } from './dates';
+import { applyRead, type Streak } from './streak';
 
 export type Document = {
   id: string;
@@ -57,12 +59,16 @@ type State = {
   documents: Document[];
   sessions: SessionRecord[];
   settings: Settings;
-  streak: { count: number; freezes: number; lastReadDate?: string; history: Record<string, number> };
+  streak: Streak;
+  /** True once the signed-in user's library has been loaded from the cloud. */
+  libraryLoaded: boolean;
   addDocument: (d: Omit<Document, 'id' | 'createdAt' | 'position' | 'wordCount'>) => string;
   deleteDocument: (id: string) => void;
   updatePosition: (id: string, position: number) => void;
   recordSession: (s: Omit<SessionRecord, 'id'>) => void;
   setSettings: (s: Partial<Settings>) => void;
+  /** Forget the signed-in user's library, sessions and streak (keeps reader settings). */
+  resetUserData: () => void;
 };
 
 
@@ -92,6 +98,7 @@ export const useStore = create<State>()(
         showSummary: true, showQuiz: true,
       },
       streak: { count: 0, freezes: 1, history: {} },
+      libraryLoaded: false,
       addDocument: (d) => {
         const id = crypto.randomUUID();
         const wordCount = d.text.trim().split(/\s+/).filter(Boolean).length;
@@ -104,31 +111,30 @@ export const useStore = create<State>()(
       })),
       recordSession: (sess) => {
         const id = crypto.randomUUID();
-        const today = new Date().toISOString().slice(0, 10);
-        set((s) => {
-          const history = { ...s.streak.history };
-          history[today] = (history[today] || 0) + sess.wordsRead;
-          // streak update
-          let { count, freezes, lastReadDate } = s.streak;
-          if (lastReadDate !== today) {
-            if (lastReadDate) {
-              const diffDays = Math.floor((new Date(today).getTime() - new Date(lastReadDate).getTime()) / 86400000);
-              if (diffDays === 1) count += 1;
-              else if (diffDays > 1) {
-                if (freezes > 0) { freezes -= 1; count += 1; } else count = 1;
-              }
-            } else count = 1;
-            lastReadDate = today;
-          }
-          return {
-            sessions: [{ ...sess, id }, ...s.sessions].slice(0, 500),
-            streak: { count, freezes, lastReadDate, history },
-          };
-        });
+        set((s) => ({
+          sessions: [{ ...sess, id }, ...s.sessions].slice(0, 1000),
+          streak: applyRead(s.streak, localDayKey(sess.endedAt), sess.wordsRead),
+        }));
       },
       setSettings: (s) => set((state) => ({ settings: { ...state.settings, ...s } })),
+      resetUserData: () => set({ documents: [], sessions: [], streak: { count: 0, freezes: 1, history: {} }, libraryLoaded: false }),
     }),
-    { name: 'fovea-store' }
+    {
+      name: 'fovea-store',
+      // Only reader settings live in localStorage. The library (full book text) is
+      // loaded from Firestore; caching it here overflowed the ~5 MB storage quota.
+      partialize: (s) => ({ settings: s.settings }),
+      storage: createJSONStorage(() => ({
+        getItem: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+        setItem: (k, v) => { try { localStorage.setItem(k, v); } catch { /* quota or private mode */ } },
+        removeItem: (k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } },
+      })),
+      // Older versions persisted everything; merge only settings from what's stored.
+      merge: (persisted, current) => ({
+        ...current,
+        settings: { ...current.settings, ...((persisted as Partial<State> | undefined)?.settings ?? {}) },
+      }),
+    }
   )
 );
 

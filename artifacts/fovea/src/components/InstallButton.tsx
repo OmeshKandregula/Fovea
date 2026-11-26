@@ -1,72 +1,61 @@
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useStandalone, useIsIOS } from '@/hooks/use-pwa';
-import { Share, Plus, Download } from 'lucide-react';
+import { clearInstallPrompt, getInstallPrompt, subscribeInstallPrompt } from '@/lib/install';
+import { Share, Plus, Download, MoreVertical } from 'lucide-react';
 
-interface BIPEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-/** Settings-row install button. Handles Android prompt + iOS instructional modal. */
+/** Install button: uses the browser's install prompt when available, otherwise shows instructions. */
 export function InstallButton() {
-  const [bip, setBip] = useState<BIPEvent | null>(null);
-  const [showIos, setShowIos] = useState(false);
+  const prompt = useSyncExternalStore(subscribeInstallPrompt, getInstallPrompt);
+  const [showHelp, setShowHelp] = useState(false);
   const standalone = useStandalone();
   const isIOS = useIsIOS();
-
-  useEffect(() => {
-    const onBip = (e: Event) => { e.preventDefault(); setBip(e as BIPEvent); };
-    window.addEventListener('beforeinstallprompt', onBip);
-    return () => window.removeEventListener('beforeinstallprompt', onBip);
-  }, []);
 
   if (standalone) {
     return <span className="text-sm text-success">✓ Installed</span>;
   }
 
   const handleClick = async () => {
-    if (bip) {
-      await bip.prompt();
-      await bip.userChoice;
-      setBip(null);
-    } else if (isIOS) {
-      setShowIos(true);
+    if (prompt) {
+      await prompt.prompt();
+      await prompt.userChoice;
+      clearInstallPrompt();
     } else {
-      setShowIos(true);
+      setShowHelp(true);
     }
   };
 
+  const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
+    <li className="flex items-center gap-3">
+      <span className="w-7 h-7 rounded-full bg-secondary grid place-items-center text-xs font-semibold shrink-0">{n}</span>
+      <span className="flex items-center gap-2 flex-wrap">{children}</span>
+    </li>
+  );
+
   return (
     <>
-      <Button onClick={handleClick} variant="outline" className="gap-2">
+      <Button onClick={handleClick} variant="outline" className="gap-2 rounded-full">
         <Download className="w-4 h-4" /> Install Fovea
       </Button>
-      <Dialog open={showIos} onOpenChange={setShowIos}>
+      <Dialog open={showHelp} onOpenChange={setShowHelp}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add to Home Screen</DialogTitle>
+            <DialogTitle>{isIOS ? 'Add to Home Screen' : 'Install Fovea'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 text-sm">
-            <p className="text-muted-foreground">
-              {isIOS ? 'iOS Safari needs you to install manually:' : 'Use your browser menu to install:'}
-            </p>
-            <ol className="space-y-3">
-              <li className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-secondary grid place-items-center text-xs font-semibold">1</span>
-                <span className="flex items-center gap-2">Tap the <Share className="w-4 h-4" /> <strong>Share</strong> button.</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-secondary grid place-items-center text-xs font-semibold">2</span>
-                <span className="flex items-center gap-2">Choose <Plus className="w-4 h-4" /> <strong>Add to Home Screen</strong>.</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-secondary grid place-items-center text-xs font-semibold">3</span>
-                <span>Tap <strong>Add</strong> in the top right.</span>
-              </li>
+          {isIOS ? (
+            <ol className="space-y-3 text-sm">
+              <Step n={1}>In Safari, tap the <Share className="w-4 h-4" /> <strong>Share</strong> button.</Step>
+              <Step n={2}>Choose <Plus className="w-4 h-4" /> <strong>Add to Home Screen</strong>.</Step>
+              <Step n={3}>Tap <strong>Add</strong>.</Step>
             </ol>
-          </div>
+          ) : (
+            <ol className="space-y-3 text-sm">
+              <Step n={1}>Open your browser menu (<MoreVertical className="w-4 h-4" /> in Chrome or Edge).</Step>
+              <Step n={2}>Choose <strong>Install Fovea</strong> or <strong>Add to Home screen</strong>.</Step>
+              <Step n={3}>If it isn't listed, your browser doesn't support installing apps; bookmarks work too.</Step>
+            </ol>
+          )}
         </DialogContent>
       </Dialog>
     </>

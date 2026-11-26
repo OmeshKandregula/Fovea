@@ -29,7 +29,7 @@ export default function Rooms() {
   if (!user) return null;
 
   return (
-    <div className="max-w-[1240px] mx-auto px-6 md:px-14 pt-10 md:pt-14 pb-24">
+    <div className="max-w-[1240px] mx-auto px-5 sm:px-8 lg:px-14 pt-8 md:pt-14 pb-28 md:pb-16">
       <div className="mb-12 animate-fade-up">
         <div className="eyebrow mb-3.5">Body-doubling</div>
         <h1 className="font-display text-4xl md:text-[54px] leading-[1.0] font-normal m-0" style={{ letterSpacing: '-0.025em' }}>
@@ -63,9 +63,9 @@ function Lobby({ joinCode, setJoinCode, onCreate, onJoin }: {
 }) {
   return (
     <div className="grid md:grid-cols-[1.1fr_1fr] gap-5">
-      <div
+      <button type="button"
         onClick={onCreate}
-        className="group relative cursor-pointer rounded-2xl border border-hairline overflow-hidden p-10 flex flex-col justify-between min-h-[280px] transition-all hover:-translate-y-0.5"
+        className="group relative text-left cursor-pointer rounded-2xl border border-hairline overflow-hidden p-6 sm:p-10 flex flex-col justify-between gap-6 min-h-[240px] sm:min-h-[280px] transition-all hover:-translate-y-0.5 outline-none focus-visible:ring-1 focus-visible:ring-accent/50"
         style={{ background: 'linear-gradient(135deg, hsl(var(--accent) / 0.05), transparent 60%), hsl(var(--surface))', boxShadow: 'var(--shadow-soft)' }}>
         <div aria-hidden className="absolute -top-24 -right-24 w-[360px] h-[360px] rounded-full pointer-events-none opacity-60 group-hover:opacity-100 transition-opacity"
           style={{ background: 'radial-gradient(circle, hsl(var(--accent) / 0.18), transparent 60%)' }} />
@@ -84,9 +84,9 @@ function Lobby({ joinCode, setJoinCode, onCreate, onJoin }: {
           style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
           <Plus className="w-3.5 h-3.5" /> Create room
         </div>
-      </div>
+      </button>
 
-      <div className="rounded-2xl border border-hairline bg-surface/60 p-10 flex flex-col justify-between min-h-[280px]">
+      <div className="rounded-2xl border border-hairline bg-surface/60 p-6 sm:p-10 flex flex-col justify-between gap-6 min-h-[240px] sm:min-h-[280px]">
         <div>
           <div className="eyebrow flex items-center gap-2"><Users className="w-3.5 h-3.5" /> Have a code?</div>
           <h2 className="font-display text-2xl md:text-[28px] font-medium m-0 mt-3 italic" style={{ letterSpacing: '-0.01em' }}>
@@ -176,7 +176,7 @@ function RoomView({ code, userId, userName, documents, onLeave, onPickDoc }: {
   return (
     <div className="space-y-10 animate-fade-up">
       {/* ── Room hero ── */}
-      <section className="relative rounded-2xl border border-hairline overflow-hidden p-10"
+      <section className="relative rounded-2xl border border-hairline overflow-hidden p-6 sm:p-10"
         style={{ background: 'linear-gradient(135deg, hsl(var(--accent) / 0.04), transparent 60%), hsl(var(--surface))', boxShadow: 'var(--shadow-soft)' }}>
         <div aria-hidden className="absolute -top-32 -right-20 w-[420px] h-[420px] rounded-full pointer-events-none opacity-70"
           style={{ background: 'radial-gradient(circle, hsl(var(--accent) / 0.15), transparent 60%)' }} />

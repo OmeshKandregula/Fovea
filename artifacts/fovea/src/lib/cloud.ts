@@ -25,6 +25,8 @@ import {
 } from "firebase/firestore";
 import { db, currentUid } from "./firebase";
 import { useStore, type Document } from "./store";
+import { localDayKey } from "./dates";
+import { applyRead, type Streak } from "./streak";
 
 // A Firestore document holds at most 1 MiB, so long texts are stored in pieces.
 // 200k characters stays under the limit even for 4-byte characters.
@@ -41,7 +43,6 @@ const chunksCol = (ref: DocumentReference) => collection(ref, "chunks");
 const sessionsCol = (uid: string) => collection(db, "users", uid, "sessions");
 const chaptersCol = (uid: string) => collection(db, "users", uid, "chapters");
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
 const countWords = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 function splitText(text: string): string[] {
@@ -95,52 +96,76 @@ function toDocument(id: string, data: DocumentData, text: string): Document {
   };
 }
 
-/** Load the signed-in user's library, sessions and streak into the local store. */
+function toStreak(prof: DocumentData | null | undefined): Streak {
+  return {
+    count: prof?.streakCount ?? 0,
+    freezes: prof?.streakFreezes ?? 1,
+    lastReadDate: prof?.lastReadDate ?? undefined,
+    history: prof?.history ?? {},
+  };
+}
+
+async function loadLibrary(userId: string) {
+  const [docsSnap, sessSnap, profSnap] = await Promise.all([
+    getDocs(documentsCol(userId)),
+    getDocs(query(sessionsCol(userId), orderBy("startedAt", "desc"), limit(1000))),
+    getDoc(userDoc(userId)),
+  ]);
+  // One unreadable document must not hide the whole library.
+  const results = await Promise.allSettled(
+    docsSnap.docs.map(async (d) => toDocument(d.id, d.data(), await readText(d.ref))),
+  );
+  const docs = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  results.forEach((r) => { if (r.status === "rejected") console.warn("Skipped a document", r.reason); });
+  docs.sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0) || b.createdAt - a.createdAt);
+  const sessions = sessSnap.docs.map((s) => {
+    const v = s.data();
+    return {
+      id: s.id,
+      documentId: v.documentId ?? "",
+      startedAt: v.startedAt,
+      endedAt: v.endedAt,
+      wordsRead: v.wordsRead,
+      wpm: v.wpm,
+    };
+  });
+  return { docs, sessions, streak: toStreak(profSnap.exists() ? profSnap.data() : null) };
+}
+
+/**
+ * Load the signed-in user's library, sessions and streak into the local store, and
+ * refresh it when the tab becomes visible again (e.g. after reading on another device).
+ */
 export function useCloudHydrate(userId: string | undefined) {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    (async () => {
+    let lastLoad = 0;
+
+    const load = async () => {
+      lastLoad = Date.now();
       try {
-        const [docsSnap, sessSnap, profSnap] = await Promise.all([
-          getDocs(documentsCol(userId)),
-          getDocs(query(sessionsCol(userId), orderBy("startedAt", "desc"), limit(200))),
-          getDoc(userDoc(userId)),
-        ]);
-        const docs = await Promise.all(
-          docsSnap.docs.map(async (d) => toDocument(d.id, d.data(), await readText(d.ref))),
-        );
+        const { docs, sessions, streak } = await loadLibrary(userId);
         if (cancelled) return;
-        docs.sort(
-          (a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0) || b.createdAt - a.createdAt,
-        );
-        const sessions = sessSnap.docs.map((s) => {
-          const v = s.data();
-          return {
-            id: s.id,
-            documentId: v.documentId ?? "",
-            startedAt: v.startedAt,
-            endedAt: v.endedAt,
-            wordsRead: v.wordsRead,
-            wpm: v.wpm,
-          };
-        });
-        const prof = profSnap.exists() ? profSnap.data() : null;
-        useStore.setState({
-          documents: docs,
-          sessions,
-          streak: {
-            count: prof?.streakCount ?? 0,
-            freezes: prof?.streakFreezes ?? 1,
-            lastReadDate: prof?.lastReadDate ?? undefined,
-            history: prof?.history ?? {},
-          },
-        });
+        useStore.setState({ documents: docs, sessions, streak, libraryLoaded: true });
       } catch (e) {
         console.warn("Could not load your library from the cloud", e);
+        if (!cancelled) useStore.setState({ libraryLoaded: true });
       }
-    })();
-    return () => { cancelled = true; };
+    };
+
+    const onVisible = () => {
+      // Don't refresh while reading: the reader owns the current position.
+      if (location.pathname.startsWith("/read/")) return;
+      if (document.visibilityState === "visible" && Date.now() - lastLoad > 60_000) void load();
+    };
+
+    void load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [userId]);
 }
 
@@ -240,30 +265,25 @@ export const cloud = {
       wpm: s.wpm,
     });
 
-    // Update daily history and the streak in one transaction.
-    const day = todayKey();
-    await runTransaction(db, async (tx) => {
+    // Update daily history and the streak in one transaction. The cloud result is the
+    // source of truth, so the local store is replaced with it afterwards.
+    const day = localDayKey(s.endedAt);
+    const next = await runTransaction(db, async (tx) => {
       const ref = userDoc(uid);
       const snap = await tx.get(ref);
-      const prof = snap.exists() ? snap.data() : {};
-      const history: Record<string, number> = { ...(prof.history ?? {}) };
-      history[day] = (history[day] ?? 0) + s.wordsRead;
-
-      let count: number = prof.streakCount ?? 0;
-      let freezes: number = prof.streakFreezes ?? 1;
-      const last: string | null = prof.lastReadDate ?? null;
-      if (last !== day) {
-        if (last) {
-          const diff = Math.floor((new Date(day).getTime() - new Date(last).getTime()) / 86400000);
-          if (diff === 1) count += 1;
-          else if (diff > 1) {
-            if (freezes > 0) { freezes -= 1; count += 1; } else count = 1;
-          }
-        } else {
-          count = 1;
-        }
-      }
-      tx.set(ref, { history, streakCount: count, streakFreezes: freezes, lastReadDate: day }, { merge: true });
+      const updated = applyRead(toStreak(snap.exists() ? snap.data() : null), day, s.wordsRead);
+      tx.set(
+        ref,
+        {
+          history: updated.history,
+          streakCount: updated.count,
+          streakFreezes: updated.freezes,
+          lastReadDate: updated.lastReadDate ?? day,
+        },
+        { merge: true },
+      );
+      return updated;
     });
+    useStore.setState({ streak: next });
   },
 };

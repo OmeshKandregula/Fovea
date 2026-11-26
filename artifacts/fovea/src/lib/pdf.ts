@@ -41,7 +41,8 @@ export async function extractPdf(file: File | ArrayBuffer): Promise<PdfExtractio
       lines.push({ text, size: avgSize, bold, page: i });
       pageWords.push(text);
     }
-    if (pageWords.length) parts.push(pageWords.join(' '));
+    // One line per text row so rule-based cleaning can drop page numbers and running headers.
+    if (pageWords.length) parts.push(pageWords.join('\n'));
   }
   return { text: parts.join('\n\n'), lines };
 }

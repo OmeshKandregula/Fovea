@@ -19,32 +19,45 @@ const SUBSTACK_STRIP = [
   '[class*="subscribe" i]', '[class*="share" i]', '[class*="cta" i]',
 ];
 
-// Ordered list of CORS proxy templates. {URL} is replaced with the encoded target.
-const PROXY_TEMPLATES = [
-  (u: string) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+// Pages are fetched by Fovea's own server function (api/fetch-article on Vercel).
+// Public CORS proxies are only a fallback, e.g. when running the dev server locally.
+const FETCHERS = [
+  (u: string) => `/api/fetch-article?url=${encodeURIComponent(u)}`,
   (u: string) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-  (u: string) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+  (u: string) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
 ];
 
-async function fetchViaProxy(url: string): Promise<string> {
-  let lastErr: unknown;
-  for (const makeUrl of PROXY_TEMPLATES) {
+async function fetchPage(url: string): Promise<string> {
+  for (const makeUrl of FETCHERS) {
     try {
-      const res = await fetch(makeUrl(url), { signal: AbortSignal.timeout(12000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await fetch(makeUrl(url), { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) continue;
       const text = await res.text();
-      if (text.length < 200) throw new Error('Response too short');
+      if (text.length < 200) continue;
       return text;
-    } catch (e) {
-      lastErr = e;
+    } catch {
+      // try the next fetcher
     }
   }
-  throw new Error(`All proxies failed. Last error: ${lastErr instanceof Error ? lastErr.message : lastErr}`);
+  throw new Error("Couldn't load that page. Check the link, or copy the article text and use Paste text.");
 }
 
-export async function extractArticle(url: string): Promise<ArticleResult> {
-  const u = new URL(url);
-  const html = await fetchViaProxy(url);
+/** Accepts "example.com/post" as well as full URLs. */
+function normalizeUrl(input: string): URL {
+  const trimmed = input.trim();
+  try {
+    const u = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) throw new Error();
+    return u;
+  } catch {
+    throw new Error('That doesn’t look like a web address.');
+  }
+}
+
+export async function extractArticle(input: string): Promise<ArticleResult> {
+  const u = normalizeUrl(input);
+  const url = u.toString();
+  const html = await fetchPage(url);
 
   const doc = new DOMParser().parseFromString(html, 'text/html');
   // Make relative URLs absolute (Readability needs this)
@@ -61,14 +74,18 @@ export async function extractArticle(url: string): Promise<ArticleResult> {
   const parsed = reader.parse();
   if (!parsed) throw new Error('Could not extract readable content from this URL.');
 
-  // Convert HTML to plain text with paragraph breaks preserved
-  const tmp = document.createElement('div');
-  tmp.innerHTML = parsed.content || '';
+  // Convert HTML to plain text with paragraph breaks preserved. Parse into an inert
+  // document (DOMParser), never into the live page: the HTML comes from a third-party
+  // site and could carry scripts or event handlers.
+  const tmp = new DOMParser().parseFromString(parsed.content || '', 'text/html').body;
   tmp.querySelectorAll('script, style, sup').forEach(el => el.remove());
   const blocks: string[] = [];
   const sections: ArticleResult['sections'] = [];
   let runningWords = 0;
-  tmp.querySelectorAll('p, h1, h2, h3, h4, li, blockquote').forEach(el => {
+  const BLOCK_SEL = 'p, h1, h2, h3, h4, li, blockquote';
+  tmp.querySelectorAll(BLOCK_SEL).forEach(el => {
+    // Skip blocks nested in another matched block (e.g. <p> inside <li>) so text isn't repeated.
+    if (el.parentElement?.closest(BLOCK_SEL)) return;
     const t = (el.textContent || '').trim();
     if (!t) return;
     const tag = el.tagName.toLowerCase();

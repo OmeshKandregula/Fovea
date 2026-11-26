@@ -10,6 +10,8 @@ import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
 import { toast } from 'sonner';
 import { Cover } from '@/components/Cover';
+import { localDayKey } from '@/lib/dates';
+import { currentStreak } from '@/lib/streak';
 
 function FlameIcon({ size = 22 }: { size?: number }) {
   return (
@@ -89,15 +91,20 @@ export default function Home() {
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
 
-  const resume = [...documents].sort((a, b) => (b.lastReadAt ?? b.createdAt) - (a.lastReadAt ?? a.createdAt))[0];
-  const recent = documents.slice(0, 6).filter(d => !resume || d.id !== resume.id);
-  const todayWords = streak.history[new Date().toISOString().slice(0, 10)] ?? 0;
+  const libraryLoaded = useStore(s => s.libraryLoaded);
+  // Most recently touched document that isn't finished yet.
+  const resume = [...documents]
+    .filter(d => d.position < d.wordCount)
+    .sort((a, b) => (b.lastReadAt ?? b.createdAt) - (a.lastReadAt ?? a.createdAt))[0];
+  const recent = documents.filter(d => !resume || d.id !== resume.id).slice(0, 8);
+  const todayWords = streak.history[localDayKey()] ?? 0;
+  const streakDays = currentStreak(streak);
   const avgWpm = sessions.length ? Math.round(sessions.reduce((s, x) => s + x.wpm, 0) / sessions.length) : wpm;
 
   const now = new Date();
   const dateStr = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening';
-  const name = user?.email?.split('@')[0] ?? 'reader';
+  const name = user?.name?.split(' ')[0] || user?.email?.split('@')[0] || 'reader';
 
   const minsLeft = resume ? estimateMinutes(resume.wordCount - resume.position, wpm) : 0;
   const progress = resume ? resume.position / Math.max(1, resume.wordCount) : 0;
@@ -109,7 +116,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="max-w-[1240px] mx-auto px-6 md:px-14 pt-10 md:pt-14 pb-24">
+    <div className="max-w-[1240px] mx-auto px-5 sm:px-8 lg:px-14 pt-8 md:pt-14 pb-28 md:pb-16">
       {/* top meta */}
       <div className="flex flex-col md:flex-row gap-6 justify-between items-start mb-12 animate-fade-up">
         <div>
@@ -118,12 +125,16 @@ export default function Home() {
             {greeting}, <em className="italic font-medium">{name}</em>.
           </h1>
           <div className="text-text-2 text-[15px] mt-3.5 max-w-[520px] leading-[1.5]">
-            {resume
-              ? <>You're reading <span className="text-text-1">{resume.title}</span>. About {minsLeft} minutes at your current pace.</>
-              : <>Your shelf is empty. Paste an article URL below to get started.</>}
+            {!libraryLoaded
+              ? <>Loading your library…</>
+              : resume
+                ? <>You're reading <span className="text-text-1">{resume.title}</span>. About {minsLeft} minutes left at your current pace.</>
+                : documents.length
+                  ? <>You're all caught up. Pick something new from your shelf.</>
+                  : <>Your shelf is empty. Paste an article link below to get started.</>}
           </div>
         </div>
-        <StreakCard days={streak.count} />
+        <StreakCard days={streakDays} />
       </div>
 
       {/* URL import bar */}
@@ -144,7 +155,9 @@ export default function Home() {
       </div>
 
       {/* Continue reading stage */}
-      {resume ? (
+      {!libraryLoaded ? (
+        <div className="rounded-2xl border border-hairline bg-surface/50 h-[260px] animate-pulse" aria-label="Loading" />
+      ) : resume ? (
         <ContinueStage
           doc={resume}
           minsLeft={minsLeft}
@@ -154,8 +167,8 @@ export default function Home() {
         />
       ) : (
         <div className="rounded-2xl border border-dashed border-hairline-2 bg-surface/50 p-12 text-center">
-          <h2 className="font-display text-2xl mb-2">Add your first read</h2>
-          <p className="text-text-2 mb-6">Paste an article above, drop a PDF/EPUB, or paste text.</p>
+          <h2 className="font-display text-2xl mb-2">{documents.length ? 'Start something new' : 'Add your first read'}</h2>
+          <p className="text-text-2 mb-6">Paste an article link above, or upload a PDF, EPUB or text file.</p>
           <Link to="/library">
             <Button className="rounded-full" style={{ background: 'hsl(var(--text-1))', color: 'hsl(var(--background))' }}>
               <Plus className="w-4 h-4 mr-1" /> Add content
@@ -196,18 +209,18 @@ export default function Home() {
       </section>
 
       {/* Today snapshot — small stats row */}
-      <section className="mt-14 grid grid-cols-3 gap-0 border-y border-hairline">
-        <div className="py-7">
+      <section className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-0 border-y border-hairline divide-y sm:divide-y-0 sm:divide-x divide-[hsl(var(--foreground)/0.06)]">
+        <div className="py-6 sm:py-7 sm:pr-8">
           <div className="eyebrow mb-3">Today</div>
           <div className="font-display text-3xl font-normal" style={{ letterSpacing: '-0.02em' }}>{todayWords.toLocaleString()}</div>
           <div className="text-xs text-text-2 italic font-display mt-1">words read</div>
         </div>
-        <div className="py-7 px-8 border-x border-hairline">
+        <div className="py-6 sm:py-7 sm:px-8">
           <div className="eyebrow mb-3">Average</div>
           <div className="font-display text-3xl font-normal" style={{ letterSpacing: '-0.02em' }}>{avgWpm}</div>
           <div className="text-xs text-text-2 italic font-display mt-1">words per minute</div>
         </div>
-        <div className="py-7 pl-8">
+        <div className="py-6 sm:py-7 sm:pl-8">
           <div className="eyebrow mb-3">Library</div>
           <div className="font-display text-3xl font-normal" style={{ letterSpacing: '-0.02em' }}>{documents.length}</div>
           <div className="text-xs text-text-2 italic font-display mt-1">items on your shelf</div>
@@ -238,7 +251,9 @@ function ContinueStage({ doc, minsLeft, progress, wpm, onContinue }: any) {
     <div
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onClick={onContinue}
-      className="relative cursor-pointer grid grid-cols-1 md:grid-cols-[auto_1fr] gap-12 p-10 rounded-2xl border border-hairline overflow-hidden"
+      role="button" tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter') onContinue(); }}
+      className="relative cursor-pointer grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 sm:gap-10 p-6 sm:p-8 lg:p-10 rounded-2xl border border-hairline overflow-hidden"
       style={{
         background: 'linear-gradient(135deg, hsl(var(--accent) / 0.04), transparent 60%), hsl(var(--surface))',
         transform: hover ? 'translateY(-2px)' : 'translateY(0)',
@@ -251,11 +266,11 @@ function ContinueStage({ doc, minsLeft, progress, wpm, onContinue }: any) {
         style={{ background: 'radial-gradient(circle, hsl(var(--accent) / 0.18), transparent 60%)', opacity: hover ? 1 : 0.5 }} />
       <div className="relative">
         <div style={{ transform: hover ? 'rotate(-1.5deg) translateY(-4px)' : 'none', transition: 'transform .35s var(--ease)' }}>
-          <Cover data={doc} w={200} h={300} lift={hover} />
+          <Cover data={doc} w={160} h={240} lift={hover} />
         </div>
       </div>
 
-      <div className="flex flex-col justify-between min-h-[300px] relative gap-7">
+      <div className="flex flex-col justify-between sm:min-h-[240px] relative gap-7 min-w-0">
         <div>
           <div className="font-mono text-[11px] tracking-[0.3em] text-accent uppercase">Continue Reading</div>
           <h2 className="font-display text-3xl md:text-[42px] font-medium m-0 mt-3" style={{ letterSpacing: '-0.02em', lineHeight: 1.05 }}>
@@ -263,7 +278,7 @@ function ContinueStage({ doc, minsLeft, progress, wpm, onContinue }: any) {
           </h2>
           {doc.author && <div className="text-[15px] text-text-2 italic font-display mt-1">by {doc.author}</div>}
 
-          <div className="mt-7 flex gap-8">
+          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-4">
             <Stat label="Words" value={doc.position.toLocaleString()} sub={`of ${doc.wordCount.toLocaleString()}`} />
             <Stat label="Pace" value={String(wpm)} sub="WPM" />
             <Stat label="Left" value={String(minsLeft)} sub="min" />
@@ -299,12 +314,13 @@ function HoverCover({ doc, onClick }: any) {
     <div className="flex flex-col items-start gap-2.5">
       <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
         onClick={onClick}
+        role="button" tabIndex={0} aria-label={`Open ${doc.title}`}
+        onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
         className="cursor-pointer"
         style={{ transform: hov ? 'translateY(-6px)' : 'translateY(0)', transition: 'transform .3s var(--ease)' }}>
         <Cover data={doc} w={140} h={210} lift={hov} />
       </div>
-      <div className="max-w-[140px] transition-all"
-        style={{ opacity: hov ? 1 : 0, transform: hov ? 'translateY(0)' : 'translateY(-4px)' }}>
+      <div className="max-w-[140px]">
         <div className="font-display text-xs text-text-1 font-medium leading-tight">{doc.title}</div>
         {doc.author && <div className="font-display text-[11px] text-text-3 italic">{doc.author}</div>}
       </div>

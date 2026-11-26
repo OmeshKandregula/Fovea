@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore, type Document } from '@/lib/store';
 import { useAuth } from '@/hooks/use-auth';
@@ -17,12 +17,31 @@ import { estimateMinutes } from '@/lib/rsvp';
 import { toast } from 'sonner';
 import { Cover } from '@/components/Cover';
 import { usePendingImports, stageLabel, type PendingImport } from '@/lib/pendingImports';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+/** Cover width that fits the current screen (covers are drawn at a fixed pixel size). */
+function useCoverWidth() {
+  const pick = () => (typeof window === 'undefined' ? 200 : window.innerWidth < 640 ? 148 : window.innerWidth < 1280 ? 168 : 200);
+  const [w, setW] = useState(pick);
+  useEffect(() => {
+    const onResize = () => setW(pick());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return w;
+}
 
 const FILTERS = ['All', 'Books', 'Articles', 'In Progress'] as const;
 
 export default function Library() {
   const documents = useStore(s => s.documents);
+  const libraryLoaded = useStore(s => s.libraryLoaded);
   const wpm = useStore(s => s.settings.wpm);
+  const coverW = useCoverWidth();
+  const [confirmDelete, setConfirmDelete] = useState<Document | null>(null);
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -41,10 +60,10 @@ export default function Library() {
   const finishPending = usePendingImports(s => s.finish);
 
   const guard = async <T,>(label: string, fn: () => Promise<T>) => {
-    if (!user) return;
+    if (!user) return undefined;
     setBusy(label);
     try { return await fn(); }
-    catch (e: any) { toast.error(e.message ?? 'Import failed'); }
+    catch (e: any) { toast.error(e.message ?? 'Import failed'); return undefined; }
     finally { setBusy(null); }
   };
 
@@ -102,9 +121,9 @@ export default function Library() {
   // Single upload button: route the picked file to the right importer.
   const onAnyFile = (file: File) => {
     const name = file.name.toLowerCase();
-    if (name.endsWith('.pdf') || file.type === 'application/pdf') return onPdfFile(file);
-    if (name.endsWith('.epub') || file.type === 'application/epub+zip') return onEpubFile(file);
-    if (name.endsWith('.txt') || file.type === 'text/plain') return onTxtFile(file);
+    if (name.endsWith('.pdf') || file.type === 'application/pdf') { void onPdfFile(file); return; }
+    if (name.endsWith('.epub') || file.type === 'application/epub+zip') { void onEpubFile(file); return; }
+    if (name.endsWith('.txt') || file.type === 'text/plain') { void onTxtFile(file); return; }
     toast.error('Unsupported file type. Upload a PDF, EPUB, or .txt file.');
   };
 
@@ -160,7 +179,7 @@ export default function Library() {
   const books = filtered.filter(d => d.format !== 'article');
 
   return (
-    <div className="max-w-[1240px] mx-auto px-6 md:px-14 pt-10 md:pt-14 pb-24">
+    <div className="max-w-[1240px] mx-auto px-5 sm:px-8 lg:px-14 pt-8 md:pt-14 pb-28 md:pb-16">
       {/* Header */}
       <div className="flex justify-between items-end mb-9">
         <div>
@@ -172,11 +191,12 @@ export default function Library() {
         <div className="flex items-center gap-3.5">
           <div className="flex items-center rounded-full overflow-hidden h-[38px] transition-all"
             style={{ background: searchOpen ? 'hsl(var(--surface))' : 'transparent', border: `1px solid ${searchOpen ? 'hsl(var(--foreground) / 0.10)' : 'transparent'}` }}>
-            <button onClick={() => setSearchOpen(o => !o)}
+            <button onClick={() => setSearchOpen(o => !o)} aria-label={searchOpen ? 'Close search' : 'Search your library'}
               className="w-[38px] h-[38px] grid place-items-center text-text-2 hover:text-text-1 transition-colors">
               <Search className="w-4 h-4" />
             </button>
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a title…"
+              tabIndex={searchOpen ? 0 : -1} aria-label="Find a title"
               className="bg-transparent border-0 outline-none text-text-1 text-[13px] transition-all"
               style={{ width: searchOpen ? 200 : 0, paddingRight: searchOpen ? 14 : 0 }} />
           </div>
@@ -239,7 +259,13 @@ export default function Library() {
         ))}
       </div>
 
-      {documents.length === 0 && pendingList.length === 0 ? (
+      {!libraryLoaded && documents.length === 0 ? (
+        <div className="grid gap-x-6 gap-y-10" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${coverW}px, 1fr))` }}>
+          {[0, 1, 2].map(i => (
+            <div key={i} className="rounded-md bg-surface animate-pulse" style={{ width: coverW, height: coverW * 1.5 }} />
+          ))}
+        </div>
+      ) : documents.length === 0 && pendingList.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-hairline-2 p-12 text-center">
           <FileText className="w-10 h-10 text-text-3 mx-auto mb-3" />
           <p className="text-text-2">Your library is empty. Paste a URL, drop a PDF/EPUB, or paste text.</p>
@@ -252,21 +278,17 @@ export default function Library() {
                 {books.length + pendingList.filter(p => p.kind !== 'article').length} {(books.length + pendingList.filter(p => p.kind !== 'article').length) === 1 ? 'volume' : 'volumes'}
               </div>
               <h3 className="font-display text-2xl font-normal italic mb-6" style={{ letterSpacing: '-0.01em' }}>Books</h3>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-7 gap-y-10 items-end">
-                {pendingList.filter(p => p.kind !== 'article').map((p, i) => (
-                  <div key={p.id} style={{ paddingTop: (i % 4 === 1 || i % 4 === 3) ? 28 : 0 }}>
-                    <PendingBookTile p={p} />
+              <div className="grid gap-x-6 gap-y-10 items-start" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${coverW}px, 1fr))` }}>
+                {pendingList.filter(p => p.kind !== 'article').map((p) => (
+                  <div key={p.id}>
+                    <PendingBookTile p={p} w={coverW} />
                   </div>
                 ))}
-                {books.map((d, i) => {
-                  const offset = pendingList.filter(p => p.kind !== 'article').length;
-                  const j = i + offset;
-                  return (
-                    <div key={d.id} style={{ paddingTop: (j % 4 === 1 || j % 4 === 3) ? 28 : 0 }}>
-                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id)} onRename={(t) => handleRename(d.id, t)} />
-                    </div>
-                  );
-                })}
+                {books.map((d) => (
+                  <div key={d.id}>
+                    <BookTile doc={d} wpm={wpm} w={coverW} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => setConfirmDelete(d)} onRename={(t) => handleRename(d.id, t)} />
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -279,18 +301,37 @@ export default function Library() {
                   <PendingArticleRow key={p.id} p={p} />
                 ))}
                 {articles.map(d => (
-                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id)} onRename={(t) => handleRename(d.id, t)} />
+                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => setConfirmDelete(d)} onRename={(t) => handleRename(d.id, t)} />
                 ))}
               </div>
             </div>
           )}
         </div>
       )}
+
+      <AlertDialog open={!!confirmDelete} onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{confirmDelete ? cleanBookTitle(confirmDelete.title) : ''}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes it from your library on every device, along with its chapters and reading position. It can’t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (confirmDelete) void handleDelete(confirmDelete.id); setConfirmDelete(null); }}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
+function BookTile({ doc, wpm, w, onOpen, onDelete, onRename }: { doc: Document; wpm: number; w: number; onOpen: () => void; onDelete: () => void; onRename: (t: string) => void }) {
   const [hov, setHov] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -298,12 +339,14 @@ function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm
   const progress = doc.position / Math.max(1, doc.wordCount);
   const display = cleanBookTitle(doc.title);
   const startEdit = (e: React.MouseEvent) => { e.stopPropagation(); setDraft(display); setEditing(true); };
-  const save = () => { if (draft.trim() && draft.trim() !== doc.title) onRename(draft.trim()); setEditing(false); };
+  const save = () => { if (draft.trim() && draft.trim() !== display) onRename(draft.trim()); setEditing(false); };
   return (
     <div className="relative group cursor-pointer" onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{ transform: hov ? 'perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-6px)' : 'perspective(900px)', transition: 'transform .35s var(--ease)', transformStyle: 'preserve-3d' }}>
-      <div onClick={onOpen} style={{ transform: hov ? 'translateZ(20px)' : 'none', transition: 'transform .35s var(--ease)' }}>
-        <Cover data={doc} w={220} h={330} lift={hov} />
+      style={{ width: w, transform: hov ? 'perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-6px)' : 'perspective(900px)', transition: 'transform .35s var(--ease)', transformStyle: 'preserve-3d' }}>
+      <div onClick={onOpen} role="button" tabIndex={0} aria-label={`Open ${display}`}
+        onKeyDown={(e) => { if (e.key === 'Enter') onOpen(); }}
+        style={{ transform: hov ? 'translateZ(20px)' : 'none', transition: 'transform .35s var(--ease)' }}>
+        <Cover data={doc} w={w} h={Math.round(w * 1.5)} lift={hov} />
       </div>
       {/* Progress ring */}
       <div className="absolute -top-2.5 -right-2.5 w-11 h-11 rounded-full grid place-items-center bg-background border border-hairline-2">
@@ -331,7 +374,7 @@ function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm
           <div className="flex items-start gap-1.5 group/title">
             <div className="font-display text-[15px] font-medium text-text-1 flex-1 min-w-0" style={{ letterSpacing: '-0.01em' }}>{display}</div>
             <button onClick={startEdit} title="Edit title"
-              className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-text-1 mt-0.5">
+              className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-text-3 hover:text-text-1 mt-0.5">
               <Pencil className="w-3 h-3" />
             </button>
           </div>
@@ -340,7 +383,7 @@ function BookTile({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; wpm
         <div className="text-[11px] text-text-3 mt-1 font-mono">~{estimateMinutes(doc.wordCount - doc.position, wpm)} min left</div>
       </div>
       <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        className="opacity-0 group-hover:opacity-100 transition-opacity mt-2 text-[11px] text-text-3 hover:text-destructive flex items-center gap-1">
+        className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity mt-2 text-[11px] text-text-3 hover:text-destructive flex items-center gap-1">
         <Trash2 className="w-3 h-3" /> Delete
       </button>
     </div>
@@ -358,7 +401,7 @@ function ArticleRow({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; w
   const unread = doc.position === 0;
   const display = cleanBookTitle(doc.title);
   const startEdit = (e: React.MouseEvent) => { e.stopPropagation(); setDraft(display); setEditing(true); };
-  const save = () => { if (draft.trim() && draft.trim() !== doc.title) onRename(draft.trim()); setEditing(false); };
+  const save = () => { if (draft.trim() && draft.trim() !== display) onRename(draft.trim()); setEditing(false); };
   return (
     <div onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)} onClick={editing ? undefined : onOpen}
       className="grid items-center gap-6 py-5 px-4 cursor-pointer relative border-b border-hairline transition-colors group"
@@ -384,11 +427,11 @@ function ArticleRow({ doc, wpm, onOpen, onDelete, onRename }: { doc: Document; w
         <span className="text-text-3 text-[10px] tracking-wider">at {wpm} wpm</span>
       </div>
       <button onClick={startEdit} title="Edit title"
-        className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-text-1">
+        className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-text-3 hover:text-text-1">
         <Pencil className="w-4 h-4" />
       </button>
       <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-destructive">
+        className="opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-text-3 hover:text-destructive">
         <Trash2 className="w-4 h-4" />
       </button>
     </div>
@@ -407,14 +450,14 @@ function FileBtn({ label, accept, onFile, busy }: { label: string; accept: strin
   );
 }
 
-function PendingBookTile({ p }: { p: PendingImport }) {
+function PendingBookTile({ p, w }: { p: PendingImport; w: number }) {
   const failed = p.stage === 'failed';
   const r = 16, c = 2 * Math.PI * r;
   return (
     <div className="relative">
       {/* Skeleton "book" cover */}
-      <div className="relative w-[220px] h-[330px] rounded-md overflow-hidden border border-hairline"
-        style={{ background: 'linear-gradient(135deg, hsl(var(--surface)) 0%, hsl(var(--surface-2)) 100%)' }}>
+      <div className="relative rounded-md overflow-hidden border border-hairline"
+        style={{ width: w, height: Math.round(w * 1.5), background: 'linear-gradient(135deg, hsl(var(--surface)) 0%, hsl(var(--surface-2)) 100%)' }}>
         {/* shimmer */}
         {!failed && (
           <div className="absolute inset-0 opacity-60"

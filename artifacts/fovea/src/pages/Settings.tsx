@@ -1,117 +1,173 @@
+import { useMemo } from 'react';
+import { LogOut } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { Card } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
-import { Button } from '@/components/ui/button';
 import { InstallButton } from '@/components/InstallButton';
 import { useAuth, useSignOut } from '@/hooks/use-auth';
 import { useVoices } from '@/hooks/use-tts';
-import { useMemo } from 'react';
+import { cn } from '@/lib/utils';
 
 export default function Settings() {
   const settings = useStore(s => s.settings);
   const set = useStore(s => s.setSettings);
   const { user } = useAuth();
   const { signOut } = useSignOut();
+  const name = user?.name || user?.email?.split('@')[0] || 'Reader';
 
   return (
-    <div className="space-y-6 max-w-2xl px-8 py-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+    <div className="max-w-[760px] mx-auto px-5 sm:px-8 md:px-12 pt-8 md:pt-14 pb-28 md:pb-16">
+      <div className="mb-10 animate-fade-up">
+        <div className="eyebrow mb-3">Preferences</div>
+        <h1 className="font-display text-4xl md:text-[48px] font-normal m-0" style={{ letterSpacing: '-0.025em' }}>
+          <em className="italic font-medium">Settings</em>
+        </h1>
+      </div>
 
-      <Card className="p-6 space-y-5">
-        <h3 className="font-semibold">Reading</h3>
-        <div className="space-y-2">
-          <div className="flex justify-between"><Label>Default WPM</Label><span className="text-sm tabular-nums">{settings.wpm}</span></div>
-          <Slider value={[settings.wpm]} min={100} max={1200} step={10} onValueChange={([v]) => set({ wpm: v })} />
+      <Section title="Account">
+        <div className="flex flex-wrap items-center gap-4 py-4">
+          <span className="w-11 h-11 rounded-full grid place-items-center font-display text-lg shrink-0"
+            style={{ background: 'hsl(var(--accent) / 0.16)', color: 'hsl(var(--accent))' }}>
+            {name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-text-1 truncate">{name}</div>
+            <div className="text-sm text-text-2 truncate">{user?.email}</div>
+          </div>
+          <button onClick={() => { void signOut(); }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-hairline-2 text-sm text-text-1 hover:bg-foreground/[0.04] transition-colors">
+            <LogOut className="w-4 h-4" /> Sign out
+          </button>
         </div>
-        <Row label="Speed ramp (start at 70%, ramp 30s)"><Switch checked={settings.speedRamp} onCheckedChange={(v) => set({ speedRamp: v })} /></Row>
-        <Row label="Chunk size">
-          <div className="flex gap-1">{[1, 2, 3].map(n => (
-            <Button key={n} size="sm" variant={settings.chunkSize === n ? 'default' : 'outline'} onClick={() => set({ chunkSize: n as 1 | 2 | 3 })}>{n}</Button>
-          ))}</div>
-        </Row>
-        <Row label="Font size">
-          <div className="flex gap-1">{(['S', 'M', 'L', 'XL'] as const).map(s => (
-            <Button key={s} size="sm" variant={settings.fontSize === s ? 'default' : 'outline'} onClick={() => set({ fontSize: s })}>{s}</Button>
-          ))}</div>
-        </Row>
-        <Row label="Font family">
-          <div className="flex gap-1">{(['sans', 'serif', 'dyslexic'] as const).map(f => (
-            <Button key={f} size="sm" variant={settings.fontFamily === f ? 'default' : 'outline'} onClick={() => set({ fontFamily: f })}>{f}</Button>
-          ))}</div>
-        </Row>
-      </Card>
+      </Section>
 
-      <Card className="p-6 space-y-5">
-        <h3 className="font-semibold">Appearance</h3>
-        <Row label="Dark mode"><Switch checked={settings.theme === 'dark'} onCheckedChange={(v) => set({ theme: v ? 'dark' : 'light' })} /></Row>
-        <Row label="Low-stim mode (mute animations)"><Switch checked={settings.lowStim} onCheckedChange={(v) => set({ lowStim: v })} /></Row>
-      </Card>
+      <Section title="Reading">
+        <SliderRow label="Default speed" value={`${settings.wpm} wpm`}>
+          <Slider value={[settings.wpm]} min={100} max={1200} step={10} onValueChange={([v]) => set({ wpm: v })} />
+        </SliderRow>
+        <Row label="Speed ramp" hint="Start at 70% and build up over 30 seconds">
+          <Switch checked={settings.speedRamp} onCheckedChange={(v) => set({ speedRamp: v })} />
+        </Row>
+        <Row label="Words per flash">
+          <Segmented value={settings.chunkSize} options={[1, 2, 3].map(n => ({ v: n as 1 | 2 | 3, label: String(n) }))} onChange={(v) => set({ chunkSize: v })} />
+        </Row>
+        <Row label="Text size">
+          <Segmented value={settings.fontSize} options={(['S', 'M', 'L', 'XL'] as const).map(s => ({ v: s, label: s }))} onChange={(v) => set({ fontSize: v })} />
+        </Row>
+        <Row label="Font">
+          <Segmented value={settings.fontFamily}
+            options={[{ v: 'sans' as const, label: 'Sans' }, { v: 'serif' as const, label: 'Serif' }, { v: 'dyslexic' as const, label: 'Mono' }]}
+            onChange={(v) => set({ fontFamily: v })} />
+        </Row>
+        <Row label="Low-stimulation mode" hint="Fewer animations">
+          <Switch checked={settings.lowStim} onCheckedChange={(v) => set({ lowStim: v })} />
+        </Row>
+      </Section>
 
-      <ImportSettings />
+      <Section title="Import & cleaning">
+        <Row label="Clean up imports with AI" hint="Removes headers, page numbers and boilerplate">
+          <Switch checked={settings.autoClean} onCheckedChange={(v) => set({ autoClean: v })} />
+        </Row>
+        <Row label="Show what was cleaned"><Switch checked={settings.showCleanSummary} onCheckedChange={(v) => set({ showCleanSummary: v })} /></Row>
+        <Row label="Remove bibliography and references"><Switch checked={settings.stripBibliography} onCheckedChange={(v) => set({ stripBibliography: v })} /></Row>
+        <Row label="Remove footnote markers"><Switch checked={settings.stripFootnotes} onCheckedChange={(v) => set({ stripFootnotes: v })} /></Row>
+      </Section>
+
       <VoiceoverSettings />
       <AmbientSettings />
-      <PostSessionSettings />
 
-      <Card className="p-6 space-y-3">
-        <h3 className="font-semibold">Install</h3>
-        <p className="text-sm text-muted-foreground">Add Fovea to your home screen for full-screen, distraction-free reading.</p>
-        <InstallButton />
-      </Card>
+      <Section title="After each session">
+        <Row label="Show an AI summary"><Switch checked={settings.showSummary} onCheckedChange={(v) => set({ showSummary: v })} /></Row>
+        <Row label="Offer a comprehension quiz"><Switch checked={settings.showQuiz} onCheckedChange={(v) => set({ showQuiz: v })} /></Row>
+      </Section>
 
-      <Card className="p-6 space-y-3">
-        <h3 className="font-semibold">Account</h3>
-        <p className="text-sm text-muted-foreground">{user?.email}</p>
-        <Button variant="outline" onClick={() => signOut()}>Sign out</Button>
-      </Card>
+      <Section title="Install">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <p className="text-sm text-text-2 max-w-sm">Add Fovea to your home screen for full-screen, distraction-free reading.</p>
+          <InstallButton />
+        </div>
+      </Section>
 
-      <Card className="p-6 space-y-2">
-        <h3 className="font-semibold">Touch gestures (in reader)</h3>
-        <Shortcut k="Tap" desc="Play / pause" />
-        <Shortcut k="Swipe ←" desc="Rewind 10 seconds" />
-        <Shortcut k="Swipe →" desc="Next sentence" />
-        <Shortcut k="Swipe ↑/↓" desc="WPM ±25" />
-        <Shortcut k="Double tap" desc="Exit session" />
-      </Card>
-
-      <Card className="p-6 space-y-2">
-        <h3 className="font-semibold">Keyboard shortcuts</h3>
-        <Shortcut k="Space" desc="Play / pause" />
-        <Shortcut k="R" desc="Rewind 10 seconds" />
-        <Shortcut k="F" desc="Toggle hyperfocus" />
-        <Shortcut k="↑ / ↓" desc="WPM ±10%" />
-        <Shortcut k="← / →" desc="Step (when paused)" />
-        <Shortcut k="[ / ]" desc="Prev / next sentence" />
-        <Shortcut k="Esc" desc="Exit session" />
-      </Card>
+      <Section title="Shortcuts">
+        <div className="grid sm:grid-cols-2 gap-x-10">
+          <div>
+            <div className="text-xs text-text-3 uppercase tracking-wider pt-4 pb-1">Touch</div>
+            <Shortcut k="Tap" desc="Play / pause" />
+            <Shortcut k="Swipe ←" desc="Back 10 seconds" />
+            <Shortcut k="Swipe →" desc="Next sentence" />
+            <Shortcut k="Swipe ↑ / ↓" desc="Faster / slower" />
+          </div>
+          <div>
+            <div className="text-xs text-text-3 uppercase tracking-wider pt-4 pb-1">Keyboard</div>
+            <Shortcut k="Space" desc="Play / pause" />
+            <Shortcut k="R" desc="Back 10 seconds" />
+            <Shortcut k="↑ / ↓" desc="Faster / slower" />
+            <Shortcut k="← / →" desc="Step a word (paused)" />
+            <Shortcut k="[ / ]" desc="Previous / next sentence" />
+            <Shortcut k="F" desc="Hyperfocus" />
+            <Shortcut k="Esc" desc="Close panel, then exit" />
+          </div>
+        </div>
+      </Section>
     </div>
   );
 }
 
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex items-center justify-between"><Label>{label}</Label>{children}</div>
-);
-const Shortcut = ({ k, desc }: { k: string; desc: string }) => (
-  <div className="flex items-center justify-between text-sm">
-    <span className="text-muted-foreground">{desc}</span>
-    <kbd className="px-2 py-0.5 rounded bg-secondary text-xs">{k}</kbd>
-  </div>
-);
-
-function ImportSettings() {
-  const settings = useStore(s => s.settings);
-  const set = useStore(s => s.setSettings);
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="p-6 space-y-5">
-      <h3 className="font-semibold">Import & cleaning</h3>
-      <Row label="Auto-clean imports with AI"><Switch checked={settings.autoClean} onCheckedChange={(v) => set({ autoClean: v })} /></Row>
-      <Row label="Show cleaning summary"><Switch checked={settings.showCleanSummary} onCheckedChange={(v) => set({ showCleanSummary: v })} /></Row>
-      <Row label="Strip bibliography / references"><Switch checked={settings.stripBibliography} onCheckedChange={(v) => set({ stripBibliography: v })} /></Row>
-      <Row label="Strip footnote markers"><Switch checked={settings.stripFootnotes} onCheckedChange={(v) => set({ stripFootnotes: v })} /></Row>
-    </Card>
+    <section className="mb-10">
+      <h2 className="eyebrow mb-1">{title}</h2>
+      <div className="divide-y divide-[hsl(var(--foreground)/0.06)] border-y border-hairline">{children}</div>
+    </section>
   );
 }
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-4">
+      <div className="min-w-0">
+        <div className="text-[15px] text-text-1">{label}</div>
+        {hint && <div className="text-[13px] text-text-2 mt-0.5">{hint}</div>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function SliderRow({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
+  return (
+    <div className="py-4 space-y-3">
+      <div className="flex justify-between items-baseline">
+        <span className="text-[15px] text-text-1">{label}</span>
+        <span className="font-mono text-sm text-text-2 tabular-nums">{value}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Segmented<T extends string | number>({ value, options, onChange }: {
+  value: T; options: { v: T; label: string }[]; onChange: (v: T) => void;
+}) {
+  return (
+    <div className="inline-flex flex-wrap justify-end gap-1 p-1 rounded-full border border-hairline bg-surface">
+      {options.map(o => (
+        <button key={String(o.v)} onClick={() => onChange(o.v)} aria-pressed={value === o.v}
+          className={cn('px-3 min-w-[36px] h-8 rounded-full text-[13px] transition-colors',
+            value === o.v ? 'bg-accent text-accent-foreground font-medium' : 'text-text-2 hover:text-text-1')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const Shortcut = ({ k, desc }: { k: string; desc: string }) => (
+  <div className="flex items-center justify-between py-2 text-sm">
+    <span className="text-text-2">{desc}</span>
+    <kbd className="px-2 py-0.5 rounded-md border border-hairline-2 bg-surface font-mono text-xs text-text-1">{k}</kbd>
+  </div>
+);
 
 function VoiceoverSettings() {
   const settings = useStore(s => s.settings);
@@ -128,22 +184,19 @@ function VoiceoverSettings() {
   }, [voices]);
 
   return (
-    <Card className="p-6 space-y-5">
-      <h3 className="font-semibold">Voiceover (text-to-speech)</h3>
-      <Row label="Enable voiceover"><Switch checked={settings.voiceover} onCheckedChange={(v) => set({ voiceover: v })} /></Row>
-      <Row label="Mode">
-        <div className="flex gap-1">
-          {(['sentence', 'word'] as const).map(m => (
-            <Button key={m} size="sm" variant={settings.voiceMode === m ? 'default' : 'outline'} onClick={() => set({ voiceMode: m })}>
-              {m === 'sentence' ? 'Sentence (recommended)' : 'Word'}
-            </Button>
-          ))}
-        </div>
+    <Section title="Voiceover">
+      <Row label="Read aloud" hint="Uses your device's text-to-speech voices">
+        <Switch checked={settings.voiceover} onCheckedChange={(v) => set({ voiceover: v })} />
       </Row>
-      <div className="space-y-2">
-        <Label>Voice</Label>
-        <select
-          className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+      <Row label="Mode">
+        <Segmented value={settings.voiceMode}
+          options={[{ v: 'sentence' as const, label: 'Sentence' }, { v: 'word' as const, label: 'Word' }]}
+          onChange={(v) => set({ voiceMode: v })} />
+      </Row>
+      <div className="py-4 space-y-2">
+        <label htmlFor="voice-select" className="text-[15px] text-text-1">Voice</label>
+        <select id="voice-select"
+          className="w-full h-11 rounded-xl border border-hairline-2 bg-surface px-3 text-sm text-text-1"
           value={settings.voiceURI ?? ''}
           onChange={e => set({ voiceURI: e.target.value || undefined })}>
           <option value="">System default</option>
@@ -154,19 +207,16 @@ function VoiceoverSettings() {
           ))}
         </select>
       </div>
-      <div className="space-y-2">
-        <div className="flex justify-between"><Label>Pitch</Label><span className="text-sm tabular-nums">{settings.voicePitch.toFixed(2)}</span></div>
+      <SliderRow label="Pitch" value={settings.voicePitch.toFixed(2)}>
         <Slider value={[settings.voicePitch]} min={0.5} max={2} step={0.05} onValueChange={([v]) => set({ voicePitch: v })} />
-      </div>
-      <div className="space-y-2">
-        <div className="flex justify-between"><Label>Volume</Label><span className="text-sm tabular-nums">{settings.voiceVolume.toFixed(2)}</span></div>
+      </SliderRow>
+      <SliderRow label="Volume" value={`${Math.round(settings.voiceVolume * 100)}%`}>
         <Slider value={[settings.voiceVolume]} min={0} max={1} step={0.05} onValueChange={([v]) => set({ voiceVolume: v })} />
-      </div>
-      <div className="space-y-2">
-        <div className="flex justify-between"><Label>Rate nudge</Label><span className="text-sm tabular-nums">{(settings.voiceRateBoost * 100).toFixed(0)}%</span></div>
+      </SliderRow>
+      <SliderRow label="Rate nudge" value={`${settings.voiceRateBoost >= 0 ? '+' : ''}${(settings.voiceRateBoost * 100).toFixed(0)}%`}>
         <Slider value={[settings.voiceRateBoost]} min={-0.2} max={0.2} step={0.01} onValueChange={([v]) => set({ voiceRateBoost: v })} />
-      </div>
-    </Card>
+      </SliderRow>
+    </Section>
   );
 }
 
@@ -175,40 +225,23 @@ function AmbientSettings() {
   const set = useStore(s => s.setSettings);
   const opts: { v: typeof settings.ambient; label: string }[] = [
     { v: 'off', label: 'Off' },
-    { v: 'brown', label: 'Brown noise' },
-    { v: 'pink', label: 'Pink noise' },
+    { v: 'brown', label: 'Brown' },
+    { v: 'pink', label: 'Pink' },
     { v: 'rain', label: 'Rain' },
-    { v: 'cafe', label: 'Café murmur' },
+    { v: 'cafe', label: 'Café' },
   ];
   return (
-    <Card className="p-6 space-y-5">
-      <h3 className="font-semibold">Ambient sound</h3>
-      <p className="text-xs text-muted-foreground -mt-3">Auto-ducks to 20% when voiceover is on.</p>
-      <Row label="Soundscape">
-        <div className="flex flex-wrap gap-1 justify-end">
-          {opts.map(o => (
-            <Button key={o.v} size="sm" variant={settings.ambient === o.v ? 'default' : 'outline'} onClick={() => set({ ambient: o.v })}>
-              {o.label}
-            </Button>
-          ))}
+    <Section title="Ambient sound">
+      <div className="py-4 space-y-3">
+        <div>
+          <div className="text-[15px] text-text-1">Soundscape</div>
+          <div className="text-[13px] text-text-2 mt-0.5">Quietens automatically while voiceover speaks</div>
         </div>
-      </Row>
-      <div className="space-y-2">
-        <div className="flex justify-between"><Label>Volume</Label><span className="text-sm tabular-nums">{settings.ambientVolume.toFixed(2)}</span></div>
-        <Slider value={[settings.ambientVolume]} min={0} max={1} step={0.05} onValueChange={([v]) => set({ ambientVolume: v })} />
+        <Segmented value={settings.ambient} options={opts} onChange={(v) => set({ ambient: v })} />
       </div>
-    </Card>
-  );
-}
-
-function PostSessionSettings() {
-  const settings = useStore(s => s.settings);
-  const set = useStore(s => s.setSettings);
-  return (
-    <Card className="p-6 space-y-5">
-      <h3 className="font-semibold">After each session</h3>
-      <Row label="Show AI summary"><Switch checked={settings.showSummary} onCheckedChange={(v) => set({ showSummary: v })} /></Row>
-      <Row label="Offer comprehension quiz"><Switch checked={settings.showQuiz} onCheckedChange={(v) => set({ showQuiz: v })} /></Row>
-    </Card>
+      <SliderRow label="Volume" value={`${Math.round(settings.ambientVolume * 100)}%`}>
+        <Slider value={[settings.ambientVolume]} min={0} max={1} step={0.05} onValueChange={([v]) => set({ ambientVolume: v })} />
+      </SliderRow>
+    </Section>
   );
 }

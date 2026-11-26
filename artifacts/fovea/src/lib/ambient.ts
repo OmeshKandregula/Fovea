@@ -50,9 +50,26 @@ class AmbientPlayer {
     return buf;
   }
 
+  /**
+   * Resume a suspended AudioContext. Browsers (iOS Safari especially) create
+   * contexts suspended unless they're made inside a user gesture, so this must
+   * be called from a gesture handler (tap / key) and on play.
+   */
+  resume() {
+    const ctx = this.ctx;
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+      ctx.resume().catch(() => { /* not allowed yet: retried on next gesture */ });
+    }
+  }
+
   start(type: Soundscape, volume: number) {
     if (type === 'off') { this.stop(); return; }
-    if (!this.ctx) this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    if (!this.ctx) {
+      const Ctor = window.AudioContext || (window as any).webkitAudioContext;
+      if (!Ctor) return;
+      this.ctx = new Ctor();
+    }
+    this.resume();
     if (this.source) { try { this.source.stop(); } catch { /* */ } this.source.disconnect(); }
     if (!this.master) {
       this.master = this.ctx.createGain();
@@ -76,8 +93,16 @@ class AmbientPlayer {
 
 export const ambient = new AmbientPlayer();
 
-/** React hook: keep ambient sound in sync with settings + duck under voiceover. */
-export function useAmbient(scape: Soundscape, baseVolume: number, voiceoverActive: boolean) {
+/** Call from a user-gesture handler to unlock audio on iOS / autoplay-restricted browsers. */
+export function unlockAmbientAudio() {
+  ambient.resume();
+}
+
+/**
+ * React hook: keep ambient sound in sync with settings + duck under voiceover.
+ * `playing` resumes the AudioContext on every play transition.
+ */
+export function useAmbient(scape: Soundscape, baseVolume: number, voiceoverActive: boolean, playing = false) {
   const startedRef = useRef<Soundscape>('off');
   useEffect(() => {
     const effectiveVol = voiceoverActive ? baseVolume * 0.2 : baseVolume;
@@ -89,5 +114,8 @@ export function useAmbient(scape: Soundscape, baseVolume: number, voiceoverActiv
       ambient.setVolume(effectiveVol);
     }
   }, [scape, baseVolume, voiceoverActive]);
+  useEffect(() => {
+    if (playing && scape !== 'off') ambient.resume();
+  }, [playing, scape]);
   useEffect(() => () => ambient.stop(), []);
 }

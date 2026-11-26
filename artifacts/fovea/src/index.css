@@ -69,7 +69,7 @@
     --secondary: 240 13% 13%;
     --secondary-foreground: 36 18% 93%;
     --muted: 240 13% 13%;
-    --muted-foreground: 252 5% 49%;    /* #7A7880 */
+    --muted-foreground: 250 6% 66%;    /* same as --text-2 */
 
     --accent: 47 78% 59%;
     --accent-foreground: 240 14% 5%;
@@ -88,8 +88,8 @@
     --ring: 47 78% 59%;
 
     --text-1: 36 18% 93%;
-    --text-2: 252 5% 49%;
-    --text-3: 252 8% 25%;              /* #3D3B45 */
+    --text-2: 250 6% 66%;              /* secondary text, ~7:1 on background */
+    --text-3: 250 6% 46%;              /* labels and hints, ~4:1 on background */
 
     --radius: 0.875rem;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);

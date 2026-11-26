@@ -3,7 +3,7 @@
   "outputDirectory": "artifacts/fovea/dist/public",
   "installCommand": "pnpm install",
   "framework": null,
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
   "env": {
     "PORT": "3000",
     "BASE_PATH": "/"

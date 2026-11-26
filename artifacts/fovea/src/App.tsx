@@ -15,7 +15,7 @@ import { AppShell } from "@/components/AppShell";
 import { useCloudHydrate } from "@/lib/cloud";
 import { auth, firebaseConfigured, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/hooks/use-auth";
-import Index from "./pages/Index.tsx";
+import Home from "./pages/Home.tsx";
 import Library from "./pages/Library.tsx";
 import Reader from "./pages/Reader.tsx";
 import Stats from "./pages/Stats.tsx";
@@ -74,8 +74,9 @@ function SignInPage() {
   const location = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const from =
-    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/";
+  // Return to the exact page that required sign-in, including ?query (room invites) and #hash.
+  const fromLoc = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+  const from = fromLoc?.pathname ? `${fromLoc.pathname}${fromLoc.search ?? ""}${fromLoc.hash ?? ""}` : "/";
 
   // Once Firebase reports a signed-in user, leave the sign-in page.
   if (user) return <Navigate to={from} replace />;
@@ -199,7 +200,7 @@ function AppRoutes() {
           user ? (
             <AppShell>
               <Routes>
-                <Route path="/" element={<Index />} />
+                <Route path="/" element={<Home />} />
                 <Route path="/library" element={<Library />} />
                 <Route path="/read/:id" element={<Reader />} />
                 <Route path="/stats" element={<Stats />} />

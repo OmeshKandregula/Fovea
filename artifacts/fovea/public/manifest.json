@@ -1,7 +1,7 @@
 {
-  "name": "Fovea — Speed Reading for ADHD",
+  "name": "Fovea",
   "short_name": "Fovea",
-  "description": "RSVP speed reading built for ADHD brains.",
+  "description": "A speed reader for books and articles, one word at a time.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
