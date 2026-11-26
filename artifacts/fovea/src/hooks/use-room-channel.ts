@@ -1,5 +1,6 @@
 // WebSocket-based presence hook for body-doubling rooms.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { API_ORIGIN } from "@/lib/api";
 
 export type RoomMember = {
   user_id: string;
@@ -40,8 +41,10 @@ export function useRoomChannel(
       joined_at: Date.now(),
     };
 
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${window.location.host}/api/__ws/rooms/${code}`);
+    // Connect to the API host, which may differ from the page host (e.g. on Vercel).
+    const apiUrl = new URL(API_ORIGIN || window.location.origin);
+    const proto = apiUrl.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${apiUrl.host}/api/__ws/rooms/${code}`);
     wsRef.current = ws;
 
     ws.onopen = () => {

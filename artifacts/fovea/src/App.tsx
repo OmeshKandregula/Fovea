@@ -238,13 +238,26 @@ function ClerkProviderWithRoutes() {
   );
 }
 
+function MissingClerkKey() {
+  return (
+    <div className="min-h-screen grid place-items-center p-6 text-center text-muted-foreground">
+      <div>
+        <p className="text-foreground font-semibold mb-2">Sign-in isn't configured</p>
+        <p className="text-sm">
+          Set <code>VITE_CLERK_PUBLISHABLE_KEY</code> in this deployment's environment and redeploy.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <ClerkProviderWithRoutes />
+        {clerkPubKey ? <ClerkProviderWithRoutes /> : <MissingClerkKey />}
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
