@@ -128,7 +128,7 @@ export default function Home() {
             {!libraryLoaded
               ? <>Loading your library…</>
               : resume
-                ? <>You're reading <span className="text-text-1">{resume.title}</span>. About {minsLeft} minutes left at your current pace.</>
+                ? <>You're reading <span className="text-text-1">{resume.title}</span>. About {minsLeft} {minsLeft === 1 ? 'minute' : 'minutes'} left at your current pace.</>
                 : documents.length
                   ? <>You're all caught up. Pick something new from your shelf.</>
                   : <>Your shelf is empty. Paste an article link below to get started.</>}

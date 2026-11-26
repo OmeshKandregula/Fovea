@@ -101,7 +101,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 flex bg-background text-foreground safe-x">
       {/* Side navigation (tablet + desktop). Compact on tablets, full width from lg. */}
-      <aside className="hidden md:flex flex-col shrink-0 w-[88px] lg:w-[232px] h-full border-r border-hairline bg-bg-2 py-5 px-2 lg:px-3 relative z-10 safe-top safe-bottom">
+      <aside className="hidden md:flex flex-col shrink-0 w-[88px] lg:w-[232px] h-full border-r border-hairline bg-bg-2 px-2 lg:px-3 relative z-10"
+        style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))', paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
         <Link to="/" aria-label="Fovea home"
           className="flex items-center gap-3 mx-auto lg:mx-2 mb-7 outline-none focus-visible:ring-1 focus-visible:ring-accent/50 rounded-lg">
           <span className="w-9 h-9 rounded-lg grid place-items-center border border-hairline-2 shrink-0"
