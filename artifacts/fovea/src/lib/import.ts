@@ -1,5 +1,5 @@
 // Pipeline: rule-clean -> (optional) AI clean -> save to cloud -> detect chapters.
-import { api } from "./api";
+import { aiClean } from "./ai";
 import { ruleClean, countWords, CleanOptions } from "./clean";
 import { cloud } from "./cloud";
 import { useStore, type Document } from "./store";
@@ -15,7 +15,6 @@ export interface ImportInput {
   author?: string;
   text: string;
   format?: string;
-  storagePath?: string;
   coverUrl?: string;
   sourceUrl?: string;
   detect?:
@@ -46,13 +45,10 @@ export async function importDocument(userId: string, input: ImportInput): Promis
     try {
       updateP({ stage: "cleaning", progress: 45, message: "AI cleaning…" });
       toast.info("AI is cleaning your document…");
-      const res = await api.post("/ai/clean", { text: ruled.text });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.cleaned) {
-          aiRemoved = Math.max(0, countWords(ruled.text) - countWords(data.cleaned));
-          finalText = data.cleaned;
-        }
+      const cleaned = await aiClean(ruled.text);
+      if (cleaned) {
+        aiRemoved = Math.max(0, countWords(ruled.text) - countWords(cleaned));
+        finalText = cleaned;
       }
     } catch (e: any) {
       console.warn("AI cleaning failed; using rule-cleaned text", e);
@@ -61,30 +57,15 @@ export async function importDocument(userId: string, input: ImportInput): Promis
   }
 
   updateP({ stage: "finalizing", progress: 75, message: "Saving…" });
-  const inserted = await cloud.addDocument(userId, {
+  const doc: Document = await cloud.addDocument(userId, {
     title: input.title,
     author: input.author,
     text: input.text,
     cleanedContent: finalText,
     format: input.format ?? "text",
-    storagePath: input.storagePath,
     coverUrl: input.coverUrl,
     sourceUrl: input.sourceUrl,
   });
-
-  const doc: Document = {
-    id: inserted.id,
-    title: inserted.title,
-    author: inserted.author ?? undefined,
-    text: finalText,
-    wordCount: inserted.word_count,
-    position: 0,
-    createdAt: new Date(inserted.created_at).getTime(),
-    storagePath: inserted.storage_path ?? undefined,
-    format: inserted.format,
-    coverUrl: inserted.cover_url ?? undefined,
-    sourceUrl: inserted.source_url ?? undefined,
-  };
   useStore.setState((s) => ({ documents: [doc, ...s.documents] }));
   updateP({ stage: "detecting", progress: 88, message: "Detecting chapters…" });
 

@@ -16,7 +16,6 @@ import { LyricsView } from '@/components/LyricsView';
 import { useWordSpeaker, useSentenceSpeaker, cancelSpeech } from '@/hooks/use-tts';
 import { useAmbient } from '@/lib/ambient';
 import { SessionEndCard } from '@/components/SessionEndCard';
-import { api } from '@/lib/api';
 import { ReaderSettingsPanel } from '@/components/ReaderSettingsPanel';
 import { ChapterDrawer, nextQueuedChapter } from '@/components/ChapterDrawer';
 import { ChapterCompleteScreen, BookCompleteScreen } from '@/components/ChapterCompleteScreen';
@@ -228,11 +227,7 @@ export default function Reader() {
   const [aiCache, setAiCache] = useState<{ summary?: string; quiz?: any }>({});
   useEffect(() => {
     if (!doc) return;
-    api.get(`/documents/${doc.id}`).then(async (res) => {
-      if (!res.ok) return;
-      const data = await res.json();
-      setAiCache({ summary: data.summary ?? undefined, quiz: data.quiz ?? undefined });
-    });
+    cloud.getAiCache(doc.id).then(setAiCache).catch(() => {});
   }, [doc?.id]);
 
   // ---- TTS voiceover (drives RSVP index for perfect sync) ----

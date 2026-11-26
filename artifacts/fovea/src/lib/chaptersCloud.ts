@@ -1,7 +1,22 @@
 // Persistence + local cache for chapters & chapter sessions.
 import { create } from "zustand";
-import { api } from "./api";
+import {
+  collection,
+  doc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+} from "firebase/firestore";
+import { db, currentUid } from "./firebase";
 import type { DetectedChapter, DetectionMethod } from "./chapters";
+
+// Stored in Firestore at users/{uid}/chapters/{id}, with a documentId field.
+const chaptersCol = (uid: string) => collection(db, "users", uid, "chapters");
+const chapterSessionsCol = (uid: string) => collection(db, "users", uid, "chapterSessions");
 
 export type ChapterStatus = "not_started" | "in_progress" | "completed" | "skipped";
 
@@ -43,23 +58,29 @@ export const useChaptersStore = create<ChaptersState>((set) => ({
     })),
 }));
 
-function rowToChapter(r: any): Chapter {
+function toChapter(id: string, r: DocumentData): Chapter {
   return {
-    id: r.id,
-    documentId: r.document_id,
+    id,
+    documentId: r.documentId,
     title: r.title,
-    chapterNumber: r.chapter_number,
-    startPosition: r.start_position,
-    endPosition: r.end_position,
-    wordCount: r.word_count,
-    detectionMethod: r.detection_method,
-    isInQueue: r.is_in_queue,
-    queueOrder: r.queue_order,
-    isBookmarked: r.is_bookmarked,
+    chapterNumber: r.chapterNumber,
+    startPosition: r.startPosition,
+    endPosition: r.endPosition,
+    wordCount: r.wordCount,
+    detectionMethod: r.detectionMethod,
+    isInQueue: r.isInQueue,
+    queueOrder: r.queueOrder,
+    isBookmarked: r.isBookmarked,
     status: r.status,
-    completedAt: r.completed_at ? new Date(r.completed_at).getTime() : undefined,
+    completedAt: r.completedAt ?? undefined,
   };
 }
+
+// Chapter fields that may be changed after creation.
+const UPDATABLE: (keyof Chapter)[] = [
+  "title", "chapterNumber", "isInQueue", "queueOrder", "isBookmarked",
+  "status", "completedAt", "startPosition", "endPosition", "wordCount",
+];
 
 export const chaptersCloud = {
   async insertDetected(
@@ -70,70 +91,68 @@ export const chaptersCloud = {
     totalWords: number,
   ): Promise<Chapter[]> {
     if (detected.length === 0) return [];
+    const uid = currentUid();
 
-    const chapters = detected.map((c, i) => {
+    const chapters: Chapter[] = detected.map((c, i) => {
       const start = c.startPosition;
       const end =
         i + 1 < detected.length ? detected[i + 1].startPosition : totalWords;
       return {
-        document_id: documentId,
+        id: doc(chaptersCol(uid)).id,
+        documentId,
         title: c.title,
-        chapter_number: i + 1,
-        start_position: start,
-        end_position: end,
-        word_count: Math.max(0, end - start),
-        detection_method: method,
-        queue_order: i,
-        is_in_queue: true,
-        is_bookmarked: false,
+        chapterNumber: i + 1,
+        startPosition: start,
+        endPosition: end,
+        wordCount: Math.max(0, end - start),
+        detectionMethod: method,
+        queueOrder: i,
+        isInQueue: true,
+        isBookmarked: false,
         status: "not_started" as const,
       };
     });
 
-    const res = await api.post(`/documents/${documentId}/chapters/bulk`, { chapters });
-    if (!res.ok) throw new Error("Failed to insert chapters");
-    const data = await res.json();
-    return (data as any[]).map(rowToChapter).sort(
-      (a, b) => a.chapterNumber - b.chapterNumber,
-    );
+    for (let i = 0; i < chapters.length; i += 400) {
+      const batch = writeBatch(db);
+      chapters.slice(i, i + 400).forEach(({ id, ...data }) => {
+        batch.set(doc(chaptersCol(uid), id), { ...data, completedAt: null });
+      });
+      await batch.commit();
+    }
+    return chapters;
   },
 
   async load(documentId: string): Promise<Chapter[]> {
-    const res = await api.get(`/documents/${documentId}/chapters`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data as any[]).map(rowToChapter);
+    try {
+      const snap = await getDocs(
+        query(chaptersCol(currentUid()), where("documentId", "==", documentId)),
+      );
+      return snap.docs
+        .map((d) => toChapter(d.id, d.data()))
+        .sort((a, b) => a.chapterNumber - b.chapterNumber);
+    } catch {
+      return [];
+    }
   },
 
   async update(chapterId: string, patch: Partial<Chapter>): Promise<void> {
-    const map: Record<string, string> = {
-      title: "title",
-      chapterNumber: "chapter_number",
-      isInQueue: "is_in_queue",
-      queueOrder: "queue_order",
-      isBookmarked: "is_bookmarked",
-      status: "status",
-      completedAt: "completed_at",
-      startPosition: "start_position",
-      endPosition: "end_position",
-      wordCount: "word_count",
-    };
     const row: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(patch)) {
-      if (map[k]) {
-        row[map[k]] =
-          k === "completedAt" && v
-            ? new Date(v as number).toISOString()
-            : v;
-      }
+    for (const key of UPDATABLE) {
+      if (key in patch) row[key] = patch[key] ?? null;
     }
     if (Object.keys(row).length === 0) return;
-    await api.patch(`/chapters/${chapterId}`, row);
+    await updateDoc(doc(chaptersCol(currentUid()), chapterId), row);
   },
 
   async deleteMany(chapterIds: string[]): Promise<void> {
     if (chapterIds.length === 0) return;
-    await api.delete("/chapters/bulk", { ids: chapterIds });
+    const uid = currentUid();
+    for (let i = 0; i < chapterIds.length; i += 400) {
+      const batch = writeBatch(db);
+      chapterIds.slice(i, i + 400).forEach((id) => batch.delete(doc(chaptersCol(uid), id)));
+      await batch.commit();
+    }
   },
 
   async recordSession(s: {
@@ -145,13 +164,13 @@ export const chaptersCloud = {
     avgWpm: number;
     completionPercentage: number;
   }) {
-    await api.post("/chapter-sessions", {
-      chapter_id: s.chapterId,
-      started_at: new Date(s.startedAt).toISOString(),
-      ended_at: new Date(s.endedAt).toISOString(),
-      words_read: s.wordsRead,
-      avg_wpm: s.avgWpm,
-      completion_percentage: s.completionPercentage,
+    await setDoc(doc(chapterSessionsCol(currentUid())), {
+      chapterId: s.chapterId,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt,
+      wordsRead: s.wordsRead,
+      avgWpm: s.avgWpm,
+      completionPercentage: s.completionPercentage,
     });
   },
 };

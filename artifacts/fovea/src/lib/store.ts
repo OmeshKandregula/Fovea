@@ -10,7 +10,6 @@ export type Document = {
   position: number;
   createdAt: number;
   lastReadAt?: number;
-  storagePath?: string;
   format?: string;
   coverUrl?: string;
   sourceUrl?: string;

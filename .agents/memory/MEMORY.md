@@ -1,1 +1,0 @@
-- [Fovea migration](fovea-migration.md) — Firebase Auth (Bearer tokens, cross-origin Vercel→Replit)/Postgres/GCS/OpenAI; Clerk was removed, don't reintroduce it.

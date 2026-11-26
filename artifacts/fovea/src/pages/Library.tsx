@@ -8,7 +8,6 @@ import { extractEpub } from '@/lib/epub';
 import { cleanBookTitle } from '@/lib/titleClean';
 import { extractArticle } from '@/lib/article';
 import { importDocument } from '@/lib/import';
-import { uploadFile, api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -78,10 +77,9 @@ export default function Library() {
       const buf = await file.arrayBuffer();
       const { text, lines } = await extractPdf(buf);
       if (!text.trim()) throw new Error('No selectable text found in PDF.');
-      updatePending(pid, { stage: 'uploading', progress: 30, message: 'Uploading to your library…' });
-      const storagePath = await uploadFile(file, 'application/pdf').catch(() => undefined);
+      updatePending(pid, { progress: 30 });
       const doc = await importDocument(user!.id, {
-        title: baseTitle, text, format: 'pdf', storagePath,
+        title: baseTitle, text, format: 'pdf',
         detect: { kind: 'pdf', lines }, pendingId: pid,
       });
       navigate(`/read/${doc.id}`);
@@ -93,10 +91,9 @@ export default function Library() {
     startPending({ id: pid, title: baseTitle, kind: 'epub', stage: 'extracting', progress: 12, message: 'Parsing EPUB…' });
     try {
       const ep = await extractEpub(file);
-      updatePending(pid, { stage: 'uploading', progress: 32, title: ep.title || baseTitle, message: 'Uploading…' });
-      const storagePath = await uploadFile(file, 'application/epub+zip').catch(() => undefined);
+      updatePending(pid, { progress: 32, title: ep.title || baseTitle });
       const doc = await importDocument(user!.id, {
-        title: ep.title, author: ep.author, text: ep.text, format: 'epub', storagePath, coverUrl: ep.coverDataUrl,
+        title: ep.title, author: ep.author, text: ep.text, format: 'epub', coverUrl: ep.coverDataUrl,
         detect: { kind: 'epub', chapters: ep.chapters }, pendingId: pid,
       });
       navigate(`/read/${doc.id}`);
@@ -127,9 +124,14 @@ export default function Library() {
     } catch (e) { updatePending(pid, { stage: 'failed' }); setTimeout(() => finishPending(pid), 2500); throw e; }
   });
 
-  const handleDelete = async (id: string, storagePath?: string) => {
-    await cloud.deleteDocument(id);
-    if (storagePath) await api.delete(`/storage/files?path=${encodeURIComponent(storagePath)}`).catch(() => {});
+  const handleDelete = async (id: string) => {
+    try {
+      await cloud.deleteDocument(id);
+    } catch (e) {
+      console.warn('Delete failed', e);
+      toast.error('Could not delete');
+      return;
+    }
     useStore.setState(s => ({ documents: s.documents.filter(d => d.id !== id) }));
   };
 
@@ -137,9 +139,13 @@ export default function Library() {
     const t = newTitle.trim();
     if (!t) return;
     useStore.setState(s => ({ documents: s.documents.map(d => d.id === id ? { ...d, title: t } : d) }));
-    const res = await api.patch(`/documents/${id}`, { title: t });
-    if (!res.ok) { toast.error('Could not rename'); return; }
-    toast.success('Title updated');
+    try {
+      await cloud.updateDocument(id, { title: t });
+      toast.success('Title updated');
+    } catch (e) {
+      console.warn('Rename failed', e);
+      toast.error('Could not rename');
+    }
   };
 
   const filtered = useMemo(() => documents.filter(d => {
@@ -257,7 +263,7 @@ export default function Library() {
                   const j = i + offset;
                   return (
                     <div key={d.id} style={{ paddingTop: (j % 4 === 1 || j % 4 === 3) ? 28 : 0 }}>
-                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} onRename={(t) => handleRename(d.id, t)} />
+                      <BookTile doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id)} onRename={(t) => handleRename(d.id, t)} />
                     </div>
                   );
                 })}
@@ -273,7 +279,7 @@ export default function Library() {
                   <PendingArticleRow key={p.id} p={p} />
                 ))}
                 {articles.map(d => (
-                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id, d.storagePath)} onRename={(t) => handleRename(d.id, t)} />
+                  <ArticleRow key={d.id} doc={d} wpm={wpm} onOpen={() => navigate(`/read/${d.id}`)} onDelete={() => handleDelete(d.id)} onRename={(t) => handleRename(d.id, t)} />
                 ))}
               </div>
             </div>

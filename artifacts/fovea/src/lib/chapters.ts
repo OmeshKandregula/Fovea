@@ -1,4 +1,4 @@
-// Chapter detection across formats. Pure functions — no React, no Supabase.
+// Chapter detection across formats. Pure functions — no React, no storage.
 // Output: an ordered list of chapters with start word index in the FINAL document text.
 import type { PdfLine } from './pdf';
 

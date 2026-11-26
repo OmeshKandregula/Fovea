@@ -1,4 +1,4 @@
-// Body-doubling rooms: live presence-based focus sessions via Supabase Realtime.
+// Body-doubling rooms: live presence-based focus sessions via Firebase Realtime Database.
 // Each member broadcasts: name, reading status, doc_id, doc_title, progress.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';

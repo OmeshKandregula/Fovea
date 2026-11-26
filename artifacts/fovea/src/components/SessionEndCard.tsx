@@ -1,6 +1,7 @@
 // Post-session: TL;DR summary + 3-question comprehension quiz.
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { aiQuiz, aiSummarize } from '@/lib/ai';
+import { cloud } from '@/lib/cloud';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, Sparkles, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
@@ -28,16 +29,14 @@ export function SessionEndCard({ documentId, text, cachedSummary, cachedQuiz, on
   useEffect(() => {
     if (!settings.showSummary || summary) return;
     setBusy('summary');
-    api.post('/ai/summarize', { text })
-      .then(async (res) => {
-        if (!res.ok) throw new Error('Summary failed');
-        const data = await res.json();
-        if (data?.summary) {
-          setSummary(data.summary);
-          await api.patch(`/documents/${documentId}`, { summary: data.summary });
+    aiSummarize(text)
+      .then(async (s) => {
+        if (s) {
+          setSummary(s);
+          await cloud.updateDocument(documentId, { summary: s });
         }
       })
-      .catch((e) => toast.error(e.message ?? 'Summary failed'))
+      .catch((e) => { console.warn('Summary failed', e); toast.error('Summary failed'); })
       .finally(() => setBusy(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -45,14 +44,12 @@ export function SessionEndCard({ documentId, text, cachedSummary, cachedQuiz, on
   const generateQuiz = async () => {
     setBusy('quiz');
     try {
-      const res = await api.post('/ai/quiz', { text });
-      if (!res.ok) throw new Error('Quiz failed');
-      const data = await res.json();
+      const data = await aiQuiz(text);
       if (data?.questions?.length) {
         setQuiz(data.questions);
-        await api.patch(`/documents/${documentId}`, { quiz: data });
+        await cloud.updateDocument(documentId, { quiz: data });
       }
-    } catch (e: any) { toast.error(e.message ?? 'Quiz failed'); }
+    } catch (e) { console.warn('Quiz failed', e); toast.error('Quiz failed'); }
     finally { setBusy(null); }
   };
 

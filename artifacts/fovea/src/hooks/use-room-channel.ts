@@ -1,6 +1,9 @@
-// WebSocket-based presence hook for body-doubling rooms.
+// Presence for body-doubling rooms, using Firebase Realtime Database.
+// Each member writes rooms/{code}/members/{uid}; onDisconnect removes the entry
+// when the tab closes or the connection drops.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { API_ORIGIN } from "@/lib/api";
+import { onDisconnect, onValue, ref, remove, set, update, type DatabaseReference } from "firebase/database";
+import { rtdb } from "@/lib/firebase";
 
 export type RoomMember = {
   user_id: string;
@@ -12,6 +15,11 @@ export type RoomMember = {
   progress?: number;
 };
 
+// Realtime Database rejects undefined values.
+function clean<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
 export function useRoomChannel(
   code: string | null,
   userId: string,
@@ -22,64 +30,50 @@ export function useRoomChannel(
   },
 ) {
   const [members, setMembers] = useState<RoomMember[]>([]);
-  const wsRef = useRef<WebSocket | null>(null);
-  const presenceRef = useRef<RoomMember>({
-    user_id: userId,
-    name: userName,
-    reading: false,
-    joined_at: 0,
-  });
+  const meRef = useRef<DatabaseReference | null>(null);
   const callbacksRef = useRef(callbacks);
   callbacksRef.current = callbacks;
 
   useEffect(() => {
     if (!code || !userId) return;
-    presenceRef.current = {
-      user_id: userId,
-      name: userName,
-      reading: false,
-      joined_at: Date.now(),
-    };
+    const safeCode = code.replace(/[^A-Z0-9]/gi, "").slice(0, 12);
+    if (!safeCode) return;
 
-    // Connect to the API host, which may differ from the page host (e.g. on Vercel).
-    const apiUrl = new URL(API_ORIGIN || window.location.origin);
-    const proto = apiUrl.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${apiUrl.host}/api/__ws/rooms/${code}`);
-    wsRef.current = ws;
+    const membersRef = ref(rtdb, `rooms/${safeCode}/members`);
+    const me = ref(rtdb, `rooms/${safeCode}/members/${userId}`);
+    meRef.current = me;
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "join", ...presenceRef.current }));
-    };
+    const presence: RoomMember = { user_id: userId, name: userName, reading: false, joined_at: Date.now() };
+    onDisconnect(me).remove().catch(() => {});
+    set(me, clean(presence)).catch((e) => console.warn("[room] join failed", e));
 
-    ws.onmessage = (e) => {
-      try {
-        const msg = JSON.parse(e.data as string);
-        if (msg.type === "state") {
-          setMembers(msg.members as RoomMember[]);
-        } else if (msg.type === "join" && msg.user_id !== userId) {
-          callbacksRef.current?.onJoin?.(msg as RoomMember);
-        } else if (msg.type === "leave" && msg.user_id !== userId) {
-          callbacksRef.current?.onLeave?.(msg as RoomMember);
-        }
-      } catch {
-        // ignore malformed frames
+    let previous: Map<string, RoomMember> | null = null;
+    const unsubscribe = onValue(membersRef, (snap) => {
+      const value = (snap.val() ?? {}) as Record<string, RoomMember>;
+      const current = new Map(Object.entries(value));
+      setMembers([...current.values()].sort((a, b) => a.joined_at - b.joined_at));
+      if (previous) {
+        current.forEach((m, uid) => {
+          if (uid !== userId && !previous!.has(uid)) callbacksRef.current?.onJoin?.(m);
+        });
+        previous.forEach((m, uid) => {
+          if (uid !== userId && !current.has(uid)) callbacksRef.current?.onLeave?.(m);
+        });
       }
-    };
-
-    ws.onerror = (e) => console.warn("[room-ws] error", e);
+      previous = current;
+    });
 
     return () => {
-      ws.close();
-      wsRef.current = null;
+      unsubscribe();
+      meRef.current = null;
+      onDisconnect(me).cancel().catch(() => {});
+      remove(me).catch(() => {});
     };
   }, [code, userId, userName]);
 
   const trackUpdate = useCallback(
     async (patch: Partial<Omit<RoomMember, "user_id" | "name" | "joined_at">>) => {
-      presenceRef.current = { ...presenceRef.current, ...patch };
-      if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: "update", ...presenceRef.current }));
-      }
+      if (meRef.current) await update(meRef.current, clean(patch)).catch(() => {});
     },
     [],
   );
